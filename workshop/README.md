@@ -1,6 +1,6 @@
 # Workshop release draft
 
-The independent item's local publication sources. No item has been created or uploaded. The supporting Harmony capabilities are in [Harmony's pull request](https://github.com/KisinTheFlame/eu4-harmony/pull/183); its actual publicly released version must be known before this mod is uploaded.
+The independent item's publication sources. [Convenience Tools](https://steamcommunity.com/sharedfiles/filedetails/?id=3838535796) has been created and uploaded as a private draft. It requires the publicly released [Harmony 0.1.5](https://steamcommunity.com/sharedfiles/filedetails/?id=3837775887). The owner-page language variants and Required Items relation must be set and verified before making it public.
 
 ## Prepared resources
 
@@ -12,7 +12,7 @@ The independent item's local publication sources. No item has been created or up
 | koreana | 편의 도구 | [Korean](description.koreana.bbcode) |
 
 - [Cover](../mod/thumbnail.png): 1024 by 1024 PNG below 1 MB. [The renderer](render-cover.py) composes the verified English controls with the unhovered native footer and the native panel texture; it does not alter the source evidence screenshots.
-- [Item metadata](item.toml): item id 0 until Steam creates it; required item [Harmony, 3837775887](https://steamcommunity.com/sharedfiles/filedetails/?id=3837775887). The minimum version is deliberately empty pending Harmony's release. The descriptions retain the corresponding `{{HARMONY_MIN_VERSION}}` draft marker.
+- [Item metadata](item.toml): item id 3838535796; required item [Harmony, 3837775887](https://steamcommunity.com/sharedfiles/filedetails/?id=3837775887); minimum Harmony version 0.1.5. All four descriptions contain that released version.
 - [Private-item build template](item.vdf.in): the same SteamCMD `workshop_build_item` fields used by Harmony, with separate item identity and content. It has no credentials.
 - The mod descriptor names Harmony as a load dependency and includes the cover. A descriptor dependency does not set Steam's Required Items relation; set that on the item's owner page too.
 
@@ -38,3 +38,13 @@ Before uploading:
 5. On the item's owner page, set each language's title and description, add Harmony 3837775887 under Required Items, and verify the intended game tags, cover and visibility. SteamCMD's VDF does not set those four language variants or the required-item relation. Publish only once the released dependency and final package are in place.
 
 No GitHub repository is needed for this upload. The mod's git history stays local until a remote and its visibility are explicitly chosen.
+
+## Owner-page completion
+
+The creation and final content update both returned SteamCMD `Success`. The final descriptor contains `remote_file_id="3838535796"`; the uploaded content and cover use private visibility. The English title and description were included in the upload. The owner-page settings below have not been applied or verified:
+
+- [ ] Open [the private item](https://steamcommunity.com/sharedfiles/filedetails/?id=3838535796) as its owner. In **Edit title & description**, save each of the four language variants from the table above; copy each file's BBCode into its matching description field.
+- [ ] In **Add / Remove Required Items**, add [Harmony](https://steamcommunity.com/sharedfiles/filedetails/?id=3837775887), item 3837775887. A dependency in `descriptor.mod` does not set this Steam relation.
+- [ ] Verify the cover, version 0.1.0 and Harmony 0.1.5 requirement, then change visibility to **Public**. Keep it private until the language variants and required-item relation are complete.
+
+These final settings do not require another item creation. All future uploads must use item 3838535796.

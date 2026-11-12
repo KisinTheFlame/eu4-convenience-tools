@@ -7,3 +7,4 @@ name="Convenience Tools"
 picture="thumbnail.png"
 dependencies={ "Harmony" }
 supported_version="1.37.5.*"
+remote_file_id="3838535796"
