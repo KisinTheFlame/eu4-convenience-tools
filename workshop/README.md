@@ -31,7 +31,7 @@ Harmony's `cargo xtask workshop-upload` is specific to Harmony: it fixes the tit
 
 Before uploading:
 
-1. Confirm the public Harmony release includes both area costs and text tooltips. Fill `minimum_harmony_version` in `item.toml`, replace the draft marker in every description, and update both READMEs to that exact requirement. The manifest's `api_version = "0.3"` identifies the capability catalogue; it does not express a minimum framework release. No unsupported manifest field is added.
+1. Confirm the public Harmony release includes area costs, live national capacity and text tooltips. Fill `minimum_harmony_version` in `item.toml`, replace the draft marker in every description, and update both READMEs to that exact requirement. The manifest's `api_version = "0.3"` identifies the capability catalogue; it does not express a minimum framework release. No unsupported manifest field is added.
 2. Recheck and rebuild the final package. Render a concrete VDF from the template with absolute content/cover paths, English description text and published file id 0 for initial creation. Keep visibility 2 while finishing the page.
 3. Run SteamCMD's `+login <account> +workshop_build_item <vdf> +quit` in the user's interactive terminal. The user enters any password or Steam Guard challenge themselves. Never read saved credentials or fill a challenge for them.
 4. SteamCMD writes the new item id into the concrete VDF. Record it in `item.toml` and the descriptor's `remote_file_id`; repackage and update the same item with that id. Do not create another item.

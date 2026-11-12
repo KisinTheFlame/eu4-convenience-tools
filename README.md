@@ -12,7 +12,7 @@ Texts are provided in English, Simplified Chinese, Japanese and Korean. Other pl
 
 ## Requirements and local use
 
-This source version needs the accompanying, unreleased Harmony `province.area` and extension-text tooltip capabilities; Harmony 0.1.4 does not have them. The mod has not been published or installed into the player's folders.
+This source version needs the accompanying, unreleased Harmony `province.area`, live `country.governing_capacity` and extension-text tooltip capabilities; Harmony 0.1.4 does not have them. The mod has not been published or installed into the player's folders.
 
 Enable `mod/` as a local Paradox mod with Harmony once that capability is available. The mod requests no sensitive capabilities and contains no native code or base-game rule overrides.
 

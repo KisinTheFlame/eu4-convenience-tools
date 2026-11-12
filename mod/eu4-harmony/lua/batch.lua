@@ -77,9 +77,10 @@ local function run_one(job, game)
         job.phase = "done"
         return
       end
-      capacity_before, expected_cost = area.governing_capacity_used, area.make_state_cost
+      local capacity = must(game.country.governing_capacity())
+      capacity_before, expected_cost = capacity.used, area.make_state_cost
       -- Values are whole thousandths, so the boundary has no float epsilon.
-      if area.governing_capacity_used > area.governing_capacity_max or area.governing_capacity_used + area.make_state_cost > area.governing_capacity_max then
+      if capacity.used > capacity.max or capacity.used + expected_cost > capacity.max then
         skip(job, "CT_CAPACITY_FULL")
         return
       end
@@ -97,8 +98,8 @@ local function run_one(job, game)
   else
     job.succeeded = job.succeeded + 1
     if job.action == "make_state" then
-      local after = must(game.province.area(id))
-      if after.governing_capacity_used ~= capacity_before + expected_cost or after.governing_capacity_used > after.governing_capacity_max then
+      local after = must(game.country.governing_capacity())
+      if after.used ~= capacity_before + expected_cost or after.used > after.max then
         reason(job, "CT_CAPACITY_CHANGED")
         job.phase = "done"
       end

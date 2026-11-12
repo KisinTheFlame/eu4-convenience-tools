@@ -31,6 +31,10 @@ local function fixture()
       get = function() return { paused = f.paused } end,
       pause = function() f.paused = true; return true end,
     },
+    country = { governing_capacity = function()
+      f.capacity_reads = (f.capacity_reads or 0) + 1
+      return { used = f.used, max = f.max }
+    end },
     province = {
       list = function(options)
         local ids = options and options.provinces
@@ -41,8 +45,7 @@ local function fixture()
         return out
       end,
       area = function(id)
-        local a = copy(owned[id]); a.governing_capacity_used, a.governing_capacity_max = f.used, f.max
-        return a
+        return copy(owned[id])
       end,
       options = function(id)
         local out = {}
@@ -74,6 +77,7 @@ test("state selection skips an oversized area and trade companies, breaks develo
   finish(job, g)
   assert(#f.calls == 2 and f.calls[1][2] == 6 and f.calls[2][2] == 3)
   assert(f.used == f.max and job.succeeded == 2 and job.skipped == 2)
+  assert(f.capacity_reads == 5, "only three eligible prechecks and two successful postchecks sum country capacity")
   assert(f.paused, "completion must not resume the game")
 end)
 
@@ -84,6 +88,7 @@ test("abandonment deduplicates an area and keeps going after the capital check r
   local job = start("make_territory", g)
   finish(job, g)
   assert(job.succeeded == 3 and job.skipped == 1 and #f.calls == 3)
+  assert(f.capacity_reads == nil, "abandonment does not sum country capacity")
 end)
 
 test("raze checks ownership and eligibility and continues after a command fails", function()
@@ -117,6 +122,7 @@ test("each state uses fresh capacity rather than the initial scan's value", func
   f.areas.high.make_state_cost = 20000
   local job = start("make_state", g)
   while job.phase == "scan" do batch.step(job, g) end
+  assert(f.capacity_reads == nil, "area scanning never sums country capacity")
   f.used = 95000
   finish(job, g)
   assert(#f.calls == 0 and job.skipped == 4)
@@ -141,6 +147,23 @@ test("a failed area read does not stop unrelated abandonment", function()
   local job = start("make_territory", g)
   finish(job, g)
   assert(job.succeeded == 3 and job.failed == 1 and #f.calls == 3)
+end)
+
+test("a required live capacity read failing before or after a command stops further states", function()
+  for _, fail_after in ipairs({ false, true }) do
+    local f, g = fixture()
+    f.areas.high.make_state_cost = 20000
+    local reads = 0
+    g.country.governing_capacity = function()
+      reads = reads + 1
+      if reads == (fail_after and 2 or 1) then return nil, { message = "capacity unavailable" } end
+      return { used = f.used, max = f.max }
+    end
+    local job = start("make_state", g)
+    finish(job, g)
+    assert(#f.calls == (fail_after and 1 or 0), "no further state may follow a failed live read")
+    assert(job.failed == 1 and job.reasons["capacity unavailable"] == 1)
+  end
 end)
 
 test("the same development and cost use a stable area key", function()

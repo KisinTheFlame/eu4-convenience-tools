@@ -1,6 +1,6 @@
 # Verification
 
-Checked on 2026-11-12 with EU4 1.37.5 and Harmony mainline `daf21a47` plus the local `province.area` and extension-text tooltip capabilities. This mod needs them; they are not present in released Harmony 0.1.4.
+Checked on 2026-11-12 with EU4 1.37.5 and Harmony mainline `daf21a47` plus the local `province.area`, live `country.governing_capacity` and extension-text tooltip capabilities. This mod needs them; they are not present in released Harmony 0.1.4.
 
 ## Repeatable tests
 
@@ -10,7 +10,7 @@ From this repository, with the matching Harmony command line tool:
 eu4-harmony test mod
 ```
 
-12 tests pass. They exercise the actual batch code: area deduplication, a company province excluding its whole area, development/cost/key ordering, skipping an oversized area, exact capacity fill, fresh capacity reads, already-exceeded capacity, an unknown cost stopping state creation, individual failures, country changes, duplicate clicks, pause retention, session reset and four-language result text selection.
+13 tests pass. They exercise the actual batch code: area deduplication, a company province excluding its whole area, development/cost/key ordering, skipping an oversized area, exact capacity fill, fresh capacity reads, already-exceeded capacity, an unknown cost stopping state creation, individual failures, country changes, duplicate clicks, pause retention, session reset and four-language result text selection.
 
 ## Hidden-game run
 
@@ -35,7 +35,13 @@ The claim was restarted with each player language. English used Segoe UI, Japane
 
 Language screenshots: [English](images/window-english.png), [Japanese](images/window-japanese.png), [Korean](images/window-korean.png). The matching Harmony run record is `docs/prototype-log/2026-11-12-convenience-ui.md`.
 
-No batch rules were changed for the interface. The existing tests also check that the result stays on one line, that reason tooltips are translated, and that session reset clears both fields. All four localisation files have the same 22 keys.
+No batch rules were changed for the interface. The existing tests also check that the result stays on one line, that reason tooltips are translated, and that session reset clears both fields. All four localisation files have the same 22 keys. Area scanning does not sum national capacity; each eligible state uses the separate live country-capacity read immediately before its command and again after success. A failed required read on either side ends state creation, as the regression test verifies.
+
+## Reviewed capacity interface
+
+A focused hidden-game follow-up used local `province.area` results and separate integer-thousandth `country.governing_capacity` reads. Galicia was prepared as territory costing 7000, with live national used capacity 210500 and predicted state increment 7000. The actual mod button completed 1 state, skipped 8 and failed 0; its area cost became 14000 and the live total 217500, without advancing the date or resuming time. The smoke claim was released without a crash. The accompanying Harmony record is `docs/prototype-log/2026-11-12-convenience-reviewed-capacity.md`.
+
+A different, visible claim is retained for the user's requested hands-on trial until they finish. It starts at untouched Castile 1444.11.11 with the tool open, no batch executed and a local initial save for restoring the setup. That trial is not an automated verification run and its outcome is not yet recorded.
 
 ## Limits
 

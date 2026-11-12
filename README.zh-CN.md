@@ -12,7 +12,7 @@
 
 ## 依赖与本地使用
 
-当前源码需要配套的、尚未发布的 Harmony `province.area` 和扩展文字悬浮提示能力；Harmony 0.1.4 尚不具备。此模组尚未发布，也未安装到玩家目录。
+当前源码需要配套的、尚未发布的 Harmony `province.area`、实时 `country.governing_capacity` 和扩展文字悬浮提示能力；Harmony 0.1.4 尚不具备。此模组尚未发布，也未安装到玩家目录。
 
 配套能力可用后，把 `mod/` 作为本地 Paradox 模组启用，并加载 Harmony。模组不申请敏感能力，不含原生代码，也不覆盖原版游戏规则。
 
