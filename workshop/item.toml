@@ -3,3 +3,7 @@ published_file_id = 3838535796
 required_item = 3837775887
 # The first public Harmony release with the required capabilities.
 minimum_harmony_version = "0.1.5"
+# k_ERemoteStoragePublishedFileVisibilityFriendsOnly, not Public or Private.
+visibility = "friends_only"
+visibility_value = 1
+owner_page_settings_verified = true
