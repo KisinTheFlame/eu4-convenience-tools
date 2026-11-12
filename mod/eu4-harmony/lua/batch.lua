@@ -1,0 +1,166 @@
+-- Finite batches. All reads and commands come from Harmony capabilities.
+local M = {}
+
+local function must(value, err)
+  if err then error(err.message or tostring(err), 0) end
+  return value
+end
+
+local function reason(job, message)
+  message = tostring(message):match("^[^\r\n]*"):gsub("^runtime error: ", "")
+  job.reasons[message] = (job.reasons[message] or 0) + 1
+end
+
+local function allowed(game, province, action)
+  for _, option in ipairs(must(game.province.options(province))) do
+    if option.action == action then
+      return option.can, table.concat(option.reasons or {}, "\n")
+    end
+  end
+  error("the game did not return " .. action .. " eligibility", 0)
+end
+
+function M.sort(areas)
+  table.sort(areas, function(a, b)
+    if a.development ~= b.development then return a.development > b.development end
+    local ac, bc = a.make_state_cost, b.make_state_cost
+    if ac ~= bc then
+      if ac == nil then return false end
+      if bc == nil then return true end
+      return ac < bc
+    end
+    return a.area < b.area
+  end)
+end
+
+function M.new(action, session, provinces)
+  local owned = {}
+  for _, p in ipairs(provinces) do
+    if p.owner == session.player then owned[#owned + 1] = p.id end
+  end
+  table.sort(owned)
+  return {
+    action = action, session = session.number, player = session.player,
+    source = owned, scan = 1, seen = {}, candidates = {}, next = 1,
+    phase = action == "raze" and "run" or "scan", reasons = {},
+    succeeded = 0, skipped = 0, failed = 0,
+  }
+end
+
+local function skip(job, why)
+  job.skipped = job.skipped + 1
+  reason(job, why)
+end
+
+local function run_one(job, game)
+  local candidate = job.candidates[job.next]
+  if not candidate then job.phase = "done"; return end
+  job.next = job.next + 1
+  local id = type(candidate) == "table" and candidate.province or candidate
+  local listed = must(game.province.list({ provinces = { id } }))
+  if not listed[1] or listed[1].owner ~= job.player then
+    skip(job, "CT_NO_LONGER_OWNED")
+    return
+  end
+  local capacity_before, expected_cost
+  if job.action ~= "raze" then
+    local area = must(game.province.area(id))
+    if area.owner ~= job.player or area.area ~= candidate.area then
+      skip(job, "CT_AREA_CHANGED")
+      return
+    end
+    if job.action == "make_state" then
+      if area.state == "state" then skip(job, "CT_ALREADY_STATE"); return end
+      if area.trade_company then skip(job, "CT_TRADE_COMPANY"); return end
+      if area.make_state_cost == nil then
+        reason(job, area.unavailable_reason or "CT_CAPACITY_UNKNOWN")
+        job.phase = "done"
+        return
+      end
+      capacity_before, expected_cost = area.governing_capacity_used, area.make_state_cost
+      -- Values are whole thousandths, so the boundary has no float epsilon.
+      if area.governing_capacity_used > area.governing_capacity_max or area.governing_capacity_used + area.make_state_cost > area.governing_capacity_max then
+        skip(job, "CT_CAPACITY_FULL")
+        return
+      end
+    elseif area.state ~= "state" then
+      skip(job, "CT_ALREADY_TERRITORY")
+      return
+    end
+  end
+  local can, why = allowed(game, id, job.action)
+  if not can then skip(job, why ~= "" and why or "CT_NOT_ALLOWED"); return end
+  local _, err = game.province[job.action](id)
+  if err then
+    job.failed = job.failed + 1
+    reason(job, err.message or tostring(err))
+  else
+    job.succeeded = job.succeeded + 1
+    if job.action == "make_state" then
+      local after = must(game.province.area(id))
+      if after.governing_capacity_used ~= capacity_before + expected_cost or after.governing_capacity_used > after.governing_capacity_max then
+        reason(job, "CT_CAPACITY_CHANGED")
+        job.phase = "done"
+      end
+    end
+  end
+end
+
+-- One bounded piece, called every frame even while paused. A fresh session
+-- and country check precedes every piece, including the initial scan.
+function M.step(job, game)
+  if job.phase == "done" then return true end
+  local session, session_err = game.session.get()
+  if session_err or not session or session.number ~= job.session or session.player ~= job.player then
+    reason(job, "CT_SESSION_CHANGED")
+    job.phase = "done"
+    return true
+  end
+  local time = must(game.time.get())
+  if not time.paused then
+    must(game.time.pause())
+    if not must(game.time.get()).paused then error("CT_PAUSE_FAILED", 0) end
+  end
+  if job.action == "raze" and #job.candidates == 0 then job.candidates = job.source end
+  if job.phase == "scan" then
+    local id = job.source[job.scan]
+    job.scan = job.scan + 1
+    if not id then
+      if job.action == "make_state" then M.sort(job.candidates) end
+      job.phase = "run"
+    elseif not job.seen[id] then
+      job.seen[id] = true
+      local ok, area = pcall(function() return must(game.province.area(id)) end)
+      if not ok then
+        job.failed = job.failed + 1
+        reason(job, area)
+        if job.action == "make_state" then job.phase = "done" end
+      else
+        for _, p in ipairs(area.provinces) do job.seen[p] = true end
+        if area.owner ~= job.player then
+          skip(job, "CT_NO_LONGER_OWNED")
+        elseif job.action == "make_state" and area.state == "state" then
+          skip(job, "CT_ALREADY_STATE")
+        elseif job.action == "make_state" and area.trade_company then
+          skip(job, "CT_TRADE_COMPANY")
+        elseif job.action == "make_territory" and area.state ~= "state" then
+          skip(job, "CT_ALREADY_TERRITORY")
+        else
+          area.province = id
+          job.candidates[#job.candidates + 1] = area
+        end
+      end
+    end
+  else
+    local ok, why = pcall(run_one, job, game)
+    if not ok then
+      job.failed = job.failed + 1
+      reason(job, why)
+      -- An uncertain capacity read must stop state creation, never guess.
+      if job.action == "make_state" then job.phase = "done" end
+    end
+  end
+  return job.phase == "done"
+end
+
+return M

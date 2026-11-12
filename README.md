@@ -1,0 +1,27 @@
+# Convenience Tools
+
+A single-player Europa Universalis IV 1.37.5 mod built on Harmony. Open **Convenience Tools** from the panel button strip to use three country-wide operations:
+
+- **Abandon states**. Uses the game's checks, leaving the capital state and any other ineligible state alone. State cores become territorial cores, as in the base game.
+- **Make states**. Leaves every area containing an owned trade company province alone. Tries areas by owned development, highest first; ties prefer lower additional governing cost, then the area's content key. An area that does not fit is skipped. Does not core provinces or reserve spare capacity.
+- **Raze**. Uses the game's rules, costs, rewards and cooldowns.
+
+A click pauses the game and starts the operation immediately. There is no preview or second confirmation. The game stays paused afterward. Ineligible objects are skipped; a single result line names the operation and its counts, with reasons in its tooltip. The state buttons sit together above a separate conquest group; Close and Esc dismiss the window. A change of session or player country ends the batch. Operations do not resume after loading a save or reloading the extension.
+
+Texts are provided in English, Simplified Chinese, Japanese and Korean. Other player languages fall back to English. Multiplayer is not supported.
+
+## Requirements and local use
+
+This source version needs the accompanying, unreleased Harmony `province.area` and extension-text tooltip capabilities; Harmony 0.1.4 does not have them. The mod has not been published or installed into the player's folders.
+
+Enable `mod/` as a local Paradox mod with Harmony once that capability is available. The mod requests no sensitive capabilities and contains no native code or base-game rule overrides.
+
+Run its tests with a matching Harmony command line tool:
+
+```powershell
+eu4-harmony test mod
+```
+
+`mod/eu4-harmony/lua/batch.lua` holds the finite batch rules. `main.lua` owns the window and session lifecycle. The tests run the same batch code against capability answers and the extension in Harmony's fake game.
+
+See [the agreed design](docs/design.md), [verification and its limits](docs/testing.md), and [the Chinese README](README.zh-CN.md).
