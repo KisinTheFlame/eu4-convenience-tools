@@ -1,6 +1,6 @@
 local batch = require("batch")
 local running
-local status = "CT_READY"
+local status = { key = "CT_READY" }
 local details = ""
 local action_text = { make_territory = "CT_ABANDON", make_state = "CT_STATE", raze = "CT_RAZE" }
 
@@ -21,15 +21,15 @@ local function paint(game)
   w.make_territory.enabled = enabled
   w.make_state.enabled = enabled
   w.raze.enabled = enabled
-  w.result.text = translated(status)
-  w.result.tooltip = details
+  w.result.text = status
+  w.result.tooltip = { text = details }
 end
 
 local function finish(job)
-  status = text.get("CT_RESULT", {
+  status = { key = "CT_RESULT", values = {
     ACTION = text.get(action_text[job.action]),
     SUCCESS = job.succeeded, SKIPPED = job.skipped, FAILED = job.failed,
-  })
+  } }
   local reasons = {}
   for message, count in pairs(job.reasons) do reasons[#reasons + 1] = { message, count } end
   table.sort(reasons, function(a, b)
@@ -48,29 +48,29 @@ end
 return {
   windows = {
     tools = {
-      size = { 508, 320 }, title = "CT_TITLE", ribbon = "blue",
-      entry = { sprite = "GFX_menubar_floating_strip", frame = 3, tooltip = "CT_TITLE" },
+      size = { 508, 320 }, title = { key = "CT_TITLE" }, ribbon = "blue",
+      entry = { image = "gfx/interface/convenience_tools_entry.dds", tooltip = { key = "CT_TITLE" } },
       items = {
         { type = "row", at = { 24, 66 }, spacing = 8, align = "center", items = {
           { type = "icon", sprite = "GFX_in_state_icon", size = { 34, 34 } },
-          { type = "text", text = "CT_STATES", font = "heading", size = { 360, 28 } },
+          { type = "text", text = { key = "CT_STATES" }, font = "heading", size = { 360, 28 } },
         } },
         { type = "row", at = { 24, 106 }, spacing = 12, items = {
-          { type = "button", name = "make_state", text = "CT_STATE", size = { 224, 31 } },
-          { type = "button", name = "make_territory", text = "CT_ABANDON", size = { 224, 31 } },
+          { type = "button", name = "make_state", text = { key = "CT_STATE" }, size = { 224, 31 } },
+          { type = "button", name = "make_territory", text = { key = "CT_ABANDON" }, size = { 224, 31 } },
         } },
         { type = "row", at = { 24, 153 }, spacing = 6, align = "center", items = {
           { type = "icon", sprite = "GFX_development_button_raze", size = { 36, 36 } },
-          { type = "text", text = "CT_CONQUEST", font = "heading", size = { 360, 28 } },
+          { type = "text", text = { key = "CT_CONQUEST" }, font = "heading", size = { 360, 28 } },
         } },
-        { type = "button", name = "raze", text = "CT_RAZE", size = { 224, 31 }, at = { 24, 195 } },
-        { type = "text", name = "result", text = "CT_READY", size = { 460, 22 }, at = { 24, 238 } },
+        { type = "button", name = "raze", text = { key = "CT_RAZE" }, size = { 224, 31 }, at = { 24, 195 } },
+        { type = "text", name = "result", text = { key = "CT_READY" }, size = { 460, 22 }, at = { 24, 238 } },
       },
     },
   },
 
   on_session = function(game)
-    running, status, details = nil, "CT_READY", ""
+    running, status, details = nil, { key = "CT_READY" }, ""
     paint(game)
   end,
 
@@ -85,9 +85,9 @@ return {
       must(game.time.pause())
       if not must(game.time.get()).paused then error("CT_PAUSE_FAILED", 0) end
       running = batch.new(action, session, must(game.province.list()))
-      status = "CT_RUNNING"
+      status = { key = "CT_RUNNING" }
     end)
-    if not ok then status = translated(tostring(why)) end
+    if not ok then status = { text = translated(tostring(why)) } end
     paint(game)
   end,
 
