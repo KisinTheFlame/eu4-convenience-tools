@@ -24,4 +24,4 @@ eu4-harmony test mod
 
 `mod/eu4-harmony/lua/batch.lua` holds the finite batch rules. `main.lua` owns the window and session lifecycle. The tests run the same batch code against capability answers and the extension in Harmony's fake game.
 
-See [the agreed design](docs/design.md), [verification and its limits](docs/testing.md), and [the Chinese README](README.zh-CN.md).
+See [the agreed design](docs/design.md), [verification and its limits](docs/testing.md), [the Workshop release draft](workshop/README.md), and [the Chinese README](README.zh-CN.md).

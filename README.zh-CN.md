@@ -24,4 +24,4 @@ eu4-harmony test mod
 
 `mod/eu4-harmony/lua/batch.lua` 实现有限的批量操作规则，`main.lua` 负责窗口和游戏生命周期。测试以能力返回值驱动相同代码，并在 Harmony 的模拟游戏中运行扩展。
 
-范围见[已确认设计](docs/design.md)，验证结果和局限见[测试记录](docs/testing.md)，英文说明见 [README.md](README.md)。
+范围见[已确认设计](docs/design.md)，验证结果和局限见[测试记录](docs/testing.md)，首次上架材料见[工坊发布草稿](workshop/README.md)，英文说明见 [README.md](README.md)。

@@ -4,4 +4,6 @@ tags={
   "Gameplay"
 }
 name="Convenience Tools"
+picture="thumbnail.png"
+dependencies={ "Harmony" }
 supported_version="1.37.5.*"
