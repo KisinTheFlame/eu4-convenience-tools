@@ -11,7 +11,7 @@ The independent item's publication sources. [Convenience Tools](https://steamcom
 | japanese | 便利ツール | [Japanese](description.japanese.bbcode) |
 | koreana | 편의 도구 | [Korean](description.koreana.bbcode) |
 
-- [Cover](../mod/thumbnail.png): 1024 by 1024 PNG below 1 MB. [The renderer](render-cover.py) composes the verified English controls with the unhovered native footer and the native panel texture; it does not alter the source evidence screenshots.
+- [Cover](../mod/thumbnail.png): 1024 by 1024 PNG below 1 MB. The selected illustration is [D, modern editorial](../design/cover-candidates/2026-11-13/D-modern-editorial.png), generated with Codex CLI. The [original and production notes](../design/cover-candidates/2026-11-13/README.md) preserve the full-quality source; the upload copy uses a 256-color palette to meet Steam's size limit. `render-cover.py` produced the previous screenshot-based cover and is not used for the current cover.
 - [Item metadata](item.toml): item id 3838535796; required item [Harmony, 3837775887](https://steamcommunity.com/sharedfiles/filedetails/?id=3837775887); minimum Harmony version 0.1.5. All four descriptions contain that released version.
 - [Friends-only build template](item.vdf.in): separate item identity and content, with no credentials. Visibility `1` is Steam's [`k_ERemoteStoragePublishedFileVisibilityFriendsOnly`](https://partner.steamgames.com/doc/api/ISteamRemoteStorage#ERemoteStoragePublishedFileVisibility). Preserve it in future updates; `0` would make the item public and `2` would make it private.
 - The mod descriptor names Harmony as a load dependency and includes the cover. This is separate from Steam's Required Items relation, which has also been verified.
