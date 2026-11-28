@@ -12,9 +12,9 @@ Texts are provided in English, Simplified Chinese, Japanese and Korean. Other pl
 
 ## Requirements and local use
 
-Requires [Harmony](https://steamcommunity.com/sharedfiles/filedetails/?id=3837775887) **0.4.0 or later**, with its `version.dll` installed as Harmony's instructions describe. Also see [Regional Combat](https://steamcommunity.com/sharedfiles/filedetails/?id=3837793510) from the same Harmony ecosystem.
+Requires [Harmony](https://steamcommunity.com/sharedfiles/filedetails/?id=3837775887) **0.4.0 or later** ([GitHub](https://github.com/KisinTheFlame/eu4-harmony)), with its `version.dll` installed as Harmony's instructions describe. Also see [Regional Combat](https://steamcommunity.com/sharedfiles/filedetails/?id=3837793510) ([GitHub](https://github.com/KisinTheFlame/eu4-regional-combat)) from the same Harmony ecosystem.
 
-Enable both mods in the Paradox launcher. For local use, enable `mod/` as a local Paradox mod alongside Harmony. The mod requests no sensitive capabilities and contains no native code or base-game rule overrides.
+Enable Convenience Tools in your Paradox Launcher playset (Harmony itself does not need to be in your playset). For local use, enable `mod/` as a local Paradox mod alongside Harmony. The mod requests no sensitive capabilities and contains no native code or base-game rule overrides.
 
 Run its tests with a matching Harmony command line tool:
 
@@ -24,4 +24,8 @@ eu4-harmony test mod
 
 `mod/eu4-harmony/lua/batch.lua` holds the finite batch rules. `main.lua` owns the window and session lifecycle. The tests run the same batch code against capability answers and the extension in Harmony's fake game.
 
-See [the agreed design](docs/design.md), [verification and its limits](docs/testing.md), [the Workshop release draft](workshop/README.md), and [the Chinese README](README.zh-CN.md).
+See [the agreed design](docs/design.md), [verification and its limits](docs/testing.md), [the Workshop release guide](workshop/README.md), [the changelog](CHANGELOG.md), and [the Chinese README](README.zh-CN.md).
+
+## License
+
+Licensed under the [MIT License](LICENSE).

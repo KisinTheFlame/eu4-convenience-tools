@@ -12,9 +12,9 @@
 
 ## 依赖与本地使用
 
-需要 [和鸣（Harmony）](https://steamcommunity.com/sharedfiles/filedetails/?id=3837775887) **0.4.0 或更新版本**，并按和鸣的说明安装其 `version.dll`。同属和鸣生态的另一款推荐作品：[区域战斗（Regional Combat）](https://steamcommunity.com/sharedfiles/filedetails/?id=3837793510)。
+需要 [和鸣（Harmony）](https://steamcommunity.com/sharedfiles/filedetails/?id=3837775887) **0.4.0 或更新版本**（[GitHub](https://github.com/KisinTheFlame/eu4-harmony)），并按和鸣的说明安装其 `version.dll`。同属和鸣生态的另一款推荐作品：[区域战斗（Regional Combat）](https://steamcommunity.com/sharedfiles/filedetails/?id=3837793510)（[GitHub](https://github.com/KisinTheFlame/eu4-regional-combat)）。
 
-在 Paradox 启动器中启用两个模组。本地使用时，把 `mod/` 作为本地 Paradox 模组与 Harmony 一起启用。模组不申请敏感能力，不含原生代码，也不覆盖原版游戏规则。
+在 Paradox 启动器合集中启用「便捷工具」（和鸣本体不需要放进合集）。本地使用时，把 `mod/` 作为本地 Paradox 模组与 Harmony 一起启用。模组不申请敏感能力，不含原生代码，也不覆盖原版游戏规则。
 
 使用配套 Harmony 命令行工具运行测试：
 
@@ -24,4 +24,8 @@ eu4-harmony test mod
 
 `mod/eu4-harmony/lua/batch.lua` 实现有限的批量操作规则，`main.lua` 负责窗口和游戏生命周期。测试以能力返回值驱动相同代码，并在 Harmony 的模拟游戏中运行扩展。
 
-范围见[已确认设计](docs/design.md)，验证结果和局限见[测试记录](docs/testing.md)，首次上架材料见[工坊发布草稿](workshop/README.md)，英文说明见 [README.md](README.md)。
+范围见[已确认设计](docs/design.md)，验证结果和局限见[测试记录](docs/testing.md)，工坊发布流程见[workshop/README.md](workshop/README.md)，版本记录见 [CHANGELOG.md](CHANGELOG.md)，英文说明见 [README.md](README.md)。
+
+## 开源协议
+
+基于 [MIT License](LICENSE) 开源。

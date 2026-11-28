@@ -21,10 +21,20 @@ Run `python workshop/media/build.py` to generate the beta cover (`thumbnail-beta
 
 ## Packaging and uploading
 
-1. Check and package the mod with Harmony's CLI:
-   ```powershell
-   eu4-harmony check mod
-   eu4-harmony package mod --out target/workshop/content
-   ```
-2. For a **beta** update (`3838535796`), keep `name="Convenience Tools (Beta)"`, `remote_file_id="3838535796"`, and `target/workshop-media/thumbnail-beta.png` in the staged package.
-3. For the **public** launch, create the new item with `publishedfileid "0"` (and `visibility "2"` initially), record the assigned IDs in `workshop/item.toml`, update all 5 descriptions and both READMEs with the public Harmony & Regional Combat IDs, re-run `python workshop/media/build.py`, upload the final package, set Steam **Required Items** to Harmony's public ID, apply all 5 localized titles/descriptions + 3 showcase slides, and switch visibility to Public together with Harmony 1.0.0.
+Use [upload.ps1](upload.ps1) to build covers, validate and package `mod/`, stamp channel-specific `descriptor.mod` metadata (`Convenience Tools` vs `Convenience Tools (Beta)`), and generate a safe SteamCMD VDF (which never overwrites localized titles, descriptions, or visibility on updates):
+
+```powershell
+# Dry-run beta packaging and VDF generation (no SteamCMD call):
+.\workshop\upload.ps1 -Channel beta -DryRun
+
+# Update the existing beta Workshop item (3838535796):
+.\workshop\upload.ps1 -Channel beta -User <steam-login> -Note "Update beta build"
+
+# On Harmony 1.0.0 launch day: create the new private public item and record its ID in workshop/item.toml:
+.\workshop\upload.ps1 -Channel public -User <steam-login> -Create
+
+# After backfilling all three public IDs across item.toml, READMEs, and descriptions:
+.\workshop\upload.ps1 -Channel public -User <steam-login> -Note "Initial public release for Harmony 1.0.0"
+```
+
+Then set Steam **Required Items** to Harmony's public ID, apply all 5 localized titles/descriptions + 3 showcase slides, and switch visibility to Public together with Harmony 1.0.0 and Regional Combat.

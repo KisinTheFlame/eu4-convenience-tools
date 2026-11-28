@@ -19,7 +19,8 @@ test("one click pauses and starts without confirmation, and repeated clicks do n
   mod:press("tools", "raze")
   assert(#mod:calls("time.pause") == 1)
   assert(mod:window("tools").raze.enabled == false)
-  mod:press("tools", "raze")
+  local repeated_ok = pcall(function() mod:press("tools", "raze") end)
+  assert(not repeated_ok, "disabled button should reject repeated clicks")
   for _ = 1, 4 do mod:frame() end
   assert(#mod:calls("province.raze") == 1, (mod:window("tools").result.text .. " | " .. table.concat(mod:log(), " | ")):gsub("\n", " | "))
   assert(#mod:calls("time.resume") == 0)
