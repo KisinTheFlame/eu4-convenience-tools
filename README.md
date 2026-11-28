@@ -12,7 +12,7 @@ Texts are provided in English, Simplified Chinese, Japanese and Korean. Other pl
 
 ## Requirements and local use
 
-Requires [Harmony](https://steamcommunity.com/sharedfiles/filedetails/?id=3837775887) **0.1.5 or later**, with its `version.dll` installed as Harmony's instructions describe.
+Requires [Harmony](https://steamcommunity.com/sharedfiles/filedetails/?id=3837775887) **0.4.0 or later**, with its `version.dll` installed as Harmony's instructions describe. Also see [Regional Combat](https://steamcommunity.com/sharedfiles/filedetails/?id=3837793510) from the same Harmony ecosystem.
 
 Enable both mods in the Paradox launcher. For local use, enable `mod/` as a local Paradox mod alongside Harmony. The mod requests no sensitive capabilities and contains no native code or base-game rule overrides.
 

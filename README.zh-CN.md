@@ -12,7 +12,7 @@
 
 ## 依赖与本地使用
 
-需要 [Harmony](https://steamcommunity.com/sharedfiles/filedetails/?id=3837775887) **0.1.5 或更新版本**，并按 Harmony 的说明安装其 `version.dll`。
+需要 [和鸣（Harmony）](https://steamcommunity.com/sharedfiles/filedetails/?id=3837775887) **0.4.0 或更新版本**，并按和鸣的说明安装其 `version.dll`。同属和鸣生态的另一款推荐作品：[区域战斗（Regional Combat）](https://steamcommunity.com/sharedfiles/filedetails/?id=3837793510)。
 
 在 Paradox 启动器中启用两个模组。本地使用时，把 `mod/` 作为本地 Paradox 模组与 Harmony 一起启用。模组不申请敏感能力，不含原生代码，也不覆盖原版游戏规则。
 
