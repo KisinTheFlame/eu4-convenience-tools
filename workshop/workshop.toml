@@ -1,0 +1,33 @@
+# Steam Workshop configuration for `eu4-harmony workshop`.
+tags = ["Utilities", "Gameplay"]
+slides = [
+    "../target/workshop-media/01-native-panel.png",
+    "../target/workshop-media/02-vanilla-rules.png",
+    "../target/workshop-media/03-multilingual-ecosystem.png",
+]
+
+[titles]
+english = "Convenience Tools · powered by Harmony"
+schinese = "便捷工具 · 由 Harmony 驱动"
+tchinese = "便捷工具 · 由 Harmony 驅動"
+japanese = "便利ツール · powered by Harmony"
+koreana = "편의 도구 · powered by Harmony"
+
+[descriptions]
+english = "description.english.bbcode"
+schinese = "description.schinese.bbcode"
+tchinese = "description.tchinese.bbcode"
+japanese = "description.japanese.bbcode"
+koreana = "description.korean.bbcode"
+
+[channels.public]
+published_file_id = 0
+content = "../target/workshop/public"
+cover = "../mod/thumbnail.png"
+
+[channels.beta]
+published_file_id = 3838535796
+content = "../target/workshop/beta"
+cover = "../target/workshop-media/thumbnail-beta.png"
+title_suffix = " (Beta)"
+required_items = [3837775887]

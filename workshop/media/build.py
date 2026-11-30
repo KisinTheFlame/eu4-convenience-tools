@@ -173,6 +173,19 @@ def build_thumbnail_beta() -> Path:
     return out
 
 
+STEAM_PREVIEW_MAX_BYTES = 1024 * 1024
+
+
+def save_slide(img: Image.Image, out: Path) -> Path:
+    """Save a showcase slide under Steam ISteamUGC's 1 MiB preview limit."""
+    img.save(out, optimize=True)
+    if out.stat().st_size >= STEAM_PREVIEW_MAX_BYTES:
+        quantized = img.quantize(colors=256, method=Image.Quantize.MEDIANCUT, dither=Image.Dither.NONE)
+        quantized.save(out, optimize=True)
+    assert out.stat().st_size < STEAM_PREVIEW_MAX_BYTES, f"{out.name} exceeds 1 MiB: {out.stat().st_size}"
+    return out
+
+
 def build_01_native_panel() -> Path:
     img = make_gradient_canvas(1920, 1080)
     d = ImageDraw.Draw(img)
@@ -215,9 +228,7 @@ def build_01_native_panel() -> Path:
             d.text((rx + 30, ly), line, font=bf, fill=TEXT_MUTED)
             ly += 31
 
-    out = OUT / "01-native-panel.png"
-    img.save(out, optimize=True)
-    return out
+    return save_slide(img, OUT / "01-native-panel.png")
 
 
 def build_02_vanilla_rules() -> Path:
@@ -253,9 +264,7 @@ def build_02_vanilla_rules() -> Path:
             d.text((rx + 30, ly), line, font=bf, fill=TEXT_MUTED)
             ly += 31
 
-    out = OUT / "02-vanilla-rules.png"
-    img.save(out, optimize=True)
-    return out
+    return save_slide(img, OUT / "02-vanilla-rules.png")
 
 
 def build_03_multilingual_ecosystem() -> Path:
@@ -305,9 +314,7 @@ def build_03_multilingual_ecosystem() -> Path:
             d.text((bx + 26, ly), line, font=bf, fill=TEXT_MUTED)
             ly += 29
 
-    out = OUT / "03-multilingual-ecosystem.png"
-    img.save(out, optimize=True)
-    return out
+    return save_slide(img, OUT / "03-multilingual-ecosystem.png")
 
 
 def main() -> None:

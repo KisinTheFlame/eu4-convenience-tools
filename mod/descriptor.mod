@@ -6,4 +6,4 @@ tags={
 name="Convenience Tools"
 picture="thumbnail.png"
 dependencies={ "Harmony" }
-supported_version="1.37.5.*"
+supported_version="v1.37.5.0"
