@@ -28,8 +28,8 @@ test("one click pauses and starts without confirmation, and repeated clicks do n
   assert(#mod:errors() == 0, mod:errors()[1])
 end)
 
-test("all four player languages show translated results", function()
-  for language, prefix in pairs({ simp_chinese = "焚掠", japanese = "破壊", korean = "초토화", english = "Raze" }) do
+test("all five player languages show translated results", function()
+  for language, prefix in pairs({ simp_chinese = "焚掠", trad_chinese = "焚掠", japanese = "破壊", korean = "초토화", english = "Raze" }) do
     local mod = opened(language)
     mod:answer("province.options", { { action = "raze", can = false, reasons = { "CT_NOT_ALLOWED" }, cost = { { resource = "adm", amount = 0 } } } })
     mod:press("tools", "raze")
