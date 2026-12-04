@@ -1,10 +1,10 @@
-[b]Requires [url=https://steamcommunity.com/sharedfiles/filedetails/?id=3837775887]Harmony[/url] (0.4.0 or later).[/b] Subscribe to Harmony and copy its [b]version.dll[/b] next to [b]eu4.exe[/b] once as shown on Harmony's page, then enable Convenience Tools in your playset.
+[b]Requires [url=https://steamcommunity.com/sharedfiles/filedetails/?id=3837775887]Harmony[/url] (1.0.0 or later).[/b] Subscribe to Harmony and copy its [b]version.dll[/b] next to [b]eu4.exe[/b] once as shown on Harmony's page, then enable Convenience Tools in your playset.
 
 [h1]Convenience Tools[/h1]
 [b]Three country-wide macro actions in one native EU4 window — powered by Harmony.[/b] Stop clicking through dozens of states and conquered provinces one by one in late-game campaigns.
 
 [list]
-[*][b]Make states:[/b] Converts owned territories into states ordered by highest owned area development first, stopping before exceeding your governing capacity. Automatically skips any area containing an owned trade company province and leaves territorial cores untouched.
+[*][b]Make states:[/b] Converts owned territories into states ordered by highest owned area development first, skipping any area that would exceed your remaining governing capacity. Automatically skips any area containing an owned trade company province and does not pay to create full cores.
 [*][b]Abandon states:[/b] Abandons every state the game natively allows, preserving your capital state and respecting all vanilla restrictions.
 [*][b]Raze:[/b] Razes every eligible conquered province you own using the game's exact native costs, monarch-point rewards, and cooldowns.
 [/list]
@@ -19,8 +19,8 @@
 [h2]Vanilla Rules Preserved[/h2]
 [list]
 [*]Acts only on your own country's provinces through native EU4 eligibility checks and effects.
-[*]Never exceeds governing capacity — any area whose capacity delta cannot be verified is safely skipped.
-[*]Includes native English, Simplified Chinese, Japanese, and Korean UI text (other languages fall back to English).
+[*]Never exceeds governing capacity — if an area's capacity delta cannot be verified, the batch stops safely immediately.
+[*]Includes native English, Simplified Chinese, Traditional Chinese, Japanese, and Korean UI text (other languages fall back to English).
 [*]Requires Steam Windows Europa Universalis IV [b]1.37.5[/b] (single player).
 [/list]
 
@@ -31,4 +31,4 @@
 [/list]
 
 [h2]Source & Issues[/h2]
-Open source (MIT) on [url=https://github.com/KisinTheFlame/eu4-convenience-tools]GitHub[/url]. Report issues with the troubleshooting archive from [b]Harmony Settings → About[/b].
+Open source (MIT) on [url=https://github.com/KisinTheFlame/eu4-convenience-tools]GitHub[/url]. Report issues with the troubleshooting archive from [b]Harmony settings → About[/b].

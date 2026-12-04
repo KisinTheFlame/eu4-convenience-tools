@@ -1,6 +1,6 @@
 # 便捷工具
 
-基于 Harmony 的欧陆风云 IV 1.37.5 单人模组。从屏幕右下角的面板按钮栏打开“便捷工具”，使用三个全国批量操作：
+基于 Harmony 的《欧陆风云4》1.37.5 单人模组。从屏幕右下角的面板按钮栏打开「便捷工具」，使用三个全国批量操作：
 
 - **取消直辖州**：遵守原版检查，保留首都所在州及其他不符合条件的州。完整核心按原版规则变为领地核心。
 - **设立直辖州**：州内任一自有省份加入贸易公司，就跳过整个州。按州内自有省份的总发展度从高到低尝试；发展度相同时优先新增行政容量少的州，再按州标识稳定排序。放不下就跳过，继续尝试后面的州。不补完整核心，不预留容量。
@@ -8,13 +8,13 @@
 
 点击后自动暂停并立即执行，不提供预览或二次确认。执行结束保持暂停。条件不满足的对象会跳过；结束后只显示一行带操作名的数量摘要，悬浮查看原因。州管理的两个按钮并排，焚掠另列一组；关闭按钮和 Esc 可关闭窗口。切换玩家国家或游戏会结束本次批量操作。读档和扩展重载后不恢复未完成的操作。
 
-提供简体中文、日文、韩文、英文，其他玩家语言使用英文。不支持多人游戏。
+提供简体中文、繁体中文、日文、韩文、英文，其他玩家语言使用英文。不支持多人游戏。
 
 ## 依赖与本地使用
 
-需要 [和鸣（Harmony）](https://steamcommunity.com/sharedfiles/filedetails/?id=3837775887) **0.4.0 或更新版本**（[GitHub](https://github.com/KisinTheFlame/eu4-harmony)），并按和鸣的说明安装其 `version.dll`。同属和鸣生态的另一款推荐作品：[区域战斗（Regional Combat）](https://steamcommunity.com/sharedfiles/filedetails/?id=3837793510)（[GitHub](https://github.com/KisinTheFlame/eu4-regional-combat)）。
+需要 [和鸣（Harmony）](https://steamcommunity.com/sharedfiles/filedetails/?id=3837775887) **1.0.0 或更新版本**（[GitHub](https://github.com/KisinTheFlame/eu4-harmony)），并按和鸣的说明安装其 `version.dll`。同属和鸣生态的另一款推荐作品：[区域战斗（Regional Combat）](https://steamcommunity.com/sharedfiles/filedetails/?id=3837793510)（[GitHub](https://github.com/KisinTheFlame/eu4-regional-combat)）。
 
-在 Paradox 启动器合集中启用「便捷工具」（和鸣本体不需要放进合集）。本地使用时，把 `mod/` 作为本地 Paradox 模组与 Harmony 一起启用。模组不申请敏感能力，不含原生代码，也不覆盖原版游戏规则。
+在 Paradox 启动器播放集中启用「便捷工具」（和鸣本体不需要放进播放集）。本地使用时，把 `mod/` 作为本地 Paradox 模组与 Harmony 一起启用。模组不申请敏感能力，不含原生代码，也不覆盖原版游戏规则。
 
 使用配套 Harmony 命令行工具运行测试：
 

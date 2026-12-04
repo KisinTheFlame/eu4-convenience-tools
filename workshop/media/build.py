@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Build Steam Workshop covers and 16:9 showcase slides for Convenience Tools.
+"""Build bilingual (EN/ZH) Steam Workshop covers and 16:9 showcase slides for Convenience Tools.
 
 Outputs generated artifacts into `target/workshop-media/` so only clean source
 images and this script are tracked in Git.
@@ -27,6 +27,7 @@ TEAL_DARK = (24, 72, 68)
 GOLD = (218, 179, 102)
 GOLD_SOFT = (182, 149, 86)
 TEXT_PRIMARY = (244, 238, 227)
+TEXT_ZH_SUB = (216, 226, 238)
 TEXT_MUTED = (158, 177, 196)
 
 
@@ -70,6 +71,15 @@ def font_mono(size: int, bold: bool = False) -> ImageFont.FreeTypeFont:
     return load_font(["consolab.ttf", "consola.ttf"] if bold else ["consola.ttf"], size)
 
 
+def font_zh(size: int, bold: bool = False) -> ImageFont.FreeTypeFont:
+    return load_font(["msyhbd.ttc", "simhei.ttf"] if bold else ["msyh.ttc", "simsun.ttc"], size)
+
+
+def font_zh_heading(size: int) -> ImageFont.FreeTypeFont:
+    harmony_serif = ROOT.parent / "eu4-harmony" / "fonts" / "simp_chinese_default_heading.ttf"
+    return load_font([harmony_serif, "msyhbd.ttc", "simhei.ttf"], size)
+
+
 def make_gradient_canvas(w: int, h: int) -> Image.Image:
     img = Image.new("RGB", (w, h), BG_TOP)
     px = img.load()
@@ -91,14 +101,16 @@ def draw_pill(
     x: int,
     y: int,
     text: str,
+    *,
     bg: tuple[int, int, int],
     fg: tuple[int, int, int],
     outline: tuple[int, int, int] | None = None,
-    size: int = 20,
+    size: int = 18,
     pad_x: int = 16,
-    pad_y: int = 7,
+    pad_y: int = 6,
+    cjk: bool = False,
 ) -> tuple[int, int]:
-    f = font_sans(size, "semibold")
+    f = font_zh(size, bold=True) if cjk else font_sans(size, "semibold")
     bb = d.textbbox((0, 0), text, font=f)
     tw, th = bb[2] - bb[0], bb[3] - bb[1]
     w, h = tw + pad_x * 2, th + pad_y * 2
@@ -107,13 +119,39 @@ def draw_pill(
     return w, h
 
 
-def draw_header(d: ImageDraw.ImageDraw, title: str, subtitle: str) -> None:
+def draw_bilingual_header(
+    d: ImageDraw.ImageDraw,
+    en_title: str,
+    zh_title: str,
+    zh_sub: str,
+    en_sub: str,
+    badge: str = "POWERED BY HARMONY  ·  EU4 1.37.5",
+) -> None:
     d.rectangle((0, 0, 1920, 6), fill=TEAL)
     d.rectangle((0, 0, 620, 6), fill=GOLD)
-    d.text((80, 44), title, font=font_serif(48, bold=True), fill=TEXT_PRIMARY)
-    d.text((80, 106), subtitle, font=font_sans(24), fill=TEXT_MUTED)
-    draw_pill(d, 1522, 48, "BUILT ON HARMONY  ·  EU4 1.37.5", bg=CARD_BG, fg=GOLD, outline=CARD_BORDER, size=19, pad_x=18, pad_y=8)
-    d.line((80, 146, 1840, 146), fill=(44, 62, 82), width=2)
+
+    bf = font_sans(18, "semibold")
+    bw = d.textlength(badge, font=bf)
+    bx = 1920 - 80 - int(bw) - 34
+    d.rounded_rectangle((bx, 42, 1920 - 80, 82), radius=20, fill=(24, 42, 58), outline=CARD_BORDER, width=2)
+    d.text((bx + 17, 50), badge, font=bf, fill=GOLD)
+
+    ef = font_serif(42, bold=True)
+    zf = font_zh_heading(40)
+    d.text((80, 38), en_title, font=ef, fill=TEXT_PRIMARY)
+    ew = int(d.textlength(en_title, font=ef))
+    sep = "  ·  "
+    d.text((80 + ew, 38), sep, font=ef, fill=GOLD)
+    sw = int(d.textlength(sep, font=ef))
+    d.text((80 + ew + sw, 39), zh_title, font=zf, fill=GOLD)
+
+    zsf = font_zh(21)
+    esf = font_sans(20)
+    d.text((80, 99), zh_sub, font=zsf, fill=TEXT_ZH_SUB)
+    zw = int(d.textlength(zh_sub, font=zsf))
+    d.text((80 + zw + 16, 100), "|", font=esf, fill=(84, 106, 130))
+    d.text((80 + zw + 36, 101), en_sub, font=esf, fill=TEXT_MUTED)
+    d.line((80, 144, 1840, 144), fill=(44, 62, 84), width=2)
 
 
 def wrap_text(d: ImageDraw.ImageDraw, text: str, font: ImageFont.FreeTypeFont, max_w: int) -> list[str]:
@@ -128,6 +166,27 @@ def wrap_text(d: ImageDraw.ImageDraw, text: str, font: ImageFont.FreeTypeFont, m
             if cur:
                 lines.append(cur)
             cur = word
+    if cur:
+        lines.append(cur)
+    return lines
+
+
+def wrap_cjk(d: ImageDraw.ImageDraw, text: str, font: ImageFont.FreeTypeFont, max_w: int) -> list[str]:
+    no_start = set("。，、；：！？）》」』.,;:!?)")
+    lines: list[str] = []
+    cur = ""
+    for ch in text:
+        trial = cur + ch
+        if d.textlength(trial, font=font) <= max_w:
+            cur = trial
+        else:
+            if ch in no_start and len(cur) > 1:
+                lines.append(cur[:-1])
+                cur = cur[-1] + ch
+            else:
+                if cur:
+                    lines.append(cur)
+                cur = ch
     if cur:
         lines.append(cur)
     return lines
@@ -154,18 +213,18 @@ def fit_cover(im: Image.Image, target_w: int, target_h: int) -> Image.Image:
 
 
 def build_thumbnail_beta() -> Path:
-    """Add a clear BETA CHANNEL pill to the Convenience Tools cover (< 1 MiB)."""
+    """Add a clear bilingual BETA badge to the Convenience Tools cover (< 1 MiB)."""
     base = Image.open(COVER_SRC).convert("RGBA").resize((1024, 1024), Image.Resampling.LANCZOS)
     layer = Image.new("RGBA", base.size, (0, 0, 0, 0))
     d = ImageDraw.Draw(layer)
-    bf = font_sans(30, "bold")
-    txt = "BETA CHANNEL"
+    bf = font_zh(28, bold=True)
+    txt = "BETA · 测试版"
     bb = d.textbbox((0, 0), txt, font=bf)
     tw, th = bb[2] - bb[0], bb[3] - bb[1]
     pw, ph = tw + 52, 56
     px0, py0 = 1024 - pw - 36, 1024 - ph - 36
     d.rounded_rectangle((px0, py0, px0 + pw, py0 + ph), radius=ph // 2, fill=(168, 92, 24, 240), outline=(238, 198, 122, 240), width=3)
-    d.text((px0 + (pw - tw) // 2, py0 + (ph - th) // 2 - bb[1] - 1), txt, font=bf, fill=(255, 248, 236, 255))
+    d.text((px0 + (pw - tw) // 2 - bb[0], py0 + (ph - th) // 2 - bb[1] - 1), txt, font=bf, fill=(255, 248, 236, 255))
     composed = Image.alpha_composite(base, layer).convert("RGB")
     out = OUT / "thumbnail-beta.png"
     composed.quantize(colors=256, method=Image.Quantize.MEDIANCUT, dither=Image.Dither.FLOYDSTEINBERG).save(out, optimize=True)
@@ -189,44 +248,79 @@ def save_slide(img: Image.Image, out: Path) -> Path:
 def build_01_native_panel() -> Path:
     img = make_gradient_canvas(1920, 1080)
     d = ImageDraw.Draw(img)
-    draw_header(
+    draw_bilingual_header(
         d,
-        "ONE-CLICK COUNTRY-WIDE MACRO ACTIONS",
-        "Make states, abandon states, and raze across your entire realm from one native EU4 window",
+        "CONVENIENCE TOOLS",
+        "一键全国批量操作",
+        "原生风格窗口，告别中后期反复建州、拆州与逐省焚掠",
+        "Make states, abandon states, and raze realm-wide from one native window",
     )
 
     shot = Image.open(IMAGES / "window-english.png").convert("RGB")
-    sx, sy, sw, sh = 80, 186, 1040, 690
+    sx, sy, sw, sh = 80, 184, 1030, 686
     d.rounded_rectangle((sx - 4, sy - 4, sx + sw + 4, sy + sh + 4), radius=20, fill=CARD_BG, outline=GOLD_SOFT, width=3)
     paste_rounded(img, fit_cover(shot, sw, sh), (sx, sy), radius=16)
-    draw_pill(d, sx + 20, sy + 18, "LIVE CAPTURE  ·  Native EU4 Window", bg=(20, 34, 48), fg=GOLD, outline=GOLD_SOFT, size=18, pad_x=14, pad_y=6)
+    draw_pill(d, sx + 20, sy + 18, "LIVE CAPTURE · 原生风格 EU4 窗口", bg=(20, 34, 48), fg=GOLD, outline=GOLD_SOFT, size=17, pad_x=14, pad_y=6, cjk=True)
 
     # Bottom-left entry-button inset strip
     entry = Image.open(IMAGES / "entry-in-game.png").convert("RGB")
-    ex, ey, ew, eh = 80, 902, 1040, 114
+    ex, ey, ew, eh = 80, 896, 1030, 118
     d.rounded_rectangle((ex, ey, ex + ew, ey + eh), radius=16, fill=CARD_BG, outline=CARD_BORDER, width=2)
-    paste_rounded(img, fit_cover(entry, 196, 86), (ex + 16, ey + 14), radius=10)
-    d.text((ex + 236, ey + 22), "Quick Entry Beside the Minimap", font=font_sans(23, "bold"), fill=TEXT_PRIMARY)
-    d.text((ex + 236, ey + 56), "Click the lightning badge on the minimap strip — pauses automatically and runs at once.", font=font_sans(19), fill=TEXT_MUTED)
+    paste_rounded(img, fit_cover(entry, 196, 88), (ex + 16, ey + 15), radius=10)
+    d.text((ex + 234, ey + 18), "小地图旁快捷入口  ·  Quick Entry Beside the Minimap", font=font_zh(21, bold=True), fill=TEXT_PRIMARY)
+    d.text((ex + 234, ey + 52), "点击按钮栏图标打开窗口；执行任意操作前自动暂停并立即生效。", font=font_zh(18), fill=TEXT_ZH_SUB)
+    d.text((ex + 234, ey + 82), "Click the minimap strip button — auto-pauses and runs across your realm at once.", font=font_sans(17), fill=TEXT_MUTED)
 
-    # Right column: 3 hero action cards
-    rx, rw, ch, gap = 1164, 676, 258, 28
+    # Right column: 3 bilingual hero action cards
+    rx, rw, ch, gap = 1146, 694, 260, 25
     actions = [
-        ("01", "Make States", "Tries owned areas from highest development down, stopping safely before governing capacity overflows. Automatically skips trade company areas.", GOLD),
-        ("02", "Abandon States", "Clears every state allowed by vanilla rules in a single click while preserving your capital state and native restrictions.", TEAL),
-        ("03", "Raze Conquered Land", "Razes every eligible owned province at once using exact vanilla monarch-point rewards, development costs, and cooldowns.", GOLD),
+        (
+            "ACTION 01 · 操作一",
+            "一键设立直辖州",
+            "Make States",
+            "按州内自有发展度从高到低依次建州，严格不超行政容量；跳过含贸易公司州，不补完整核心。",
+            "Highest owned development first, skipping areas that exceed governing capacity or hold trade companies.",
+            GOLD,
+        ),
+        (
+            "ACTION 02 · 操作二",
+            "一键取消直辖州",
+            "Abandon States",
+            "批量取消全部原版规则允许取消的直辖州，自动保留首都所在州并遵守全部原版限制。",
+            "Clears every eligible state in one click while preserving your capital state and native limits.",
+            TEAL,
+        ),
+        (
+            "ACTION 03 · 操作三",
+            "一键全国焚掠",
+            "Raze Conquered Land",
+            "对所有符合条件的征服省份批量焚掠，完全沿用原版点数收益、发展度代价与冷却。",
+            "Razes every eligible owned province using exact vanilla rewards, costs, and cooldowns.",
+            GOLD,
+        ),
     ]
-    for i, (num, title, desc, accent) in enumerate(actions):
-        cy = 186 + i * (ch + gap)
+    for i, (num, zh_t, en_t, zh_d, en_d, accent) in enumerate(actions):
+        cy = 184 + i * (ch + gap)
         d.rounded_rectangle((rx, cy, rx + rw, cy + ch), radius=18, fill=CARD_BG, outline=CARD_BORDER, width=2)
         d.rounded_rectangle((rx, cy + 24, rx + 8, cy + ch - 24), radius=4, fill=accent)
-        draw_pill(d, rx + 30, cy + 24, f"ACTION {num}", bg=CARD_BG_ALT, fg=accent, outline=accent, size=16, pad_x=12, pad_y=4)
-        d.text((rx + 30, cy + 72), title, font=font_serif(32, bold=True), fill=TEXT_PRIMARY)
-        bf = font_sans(21)
-        ly = cy + 122
-        for line in wrap_text(d, desc, bf, rw - 60)[:4]:
-            d.text((rx + 30, ly), line, font=bf, fill=TEXT_MUTED)
-            ly += 31
+        draw_pill(d, rx + 28, cy + 20, num, bg=CARD_BG_ALT, fg=accent, outline=accent, size=15, pad_x=12, pad_y=4, cjk=True)
+
+        zf = font_zh(27, bold=True)
+        ef = font_serif(22, bold=True)
+        d.text((rx + 28, cy + 62), zh_t, font=zf, fill=TEXT_PRIMARY)
+        zw = int(d.textlength(zh_t, font=zf))
+        d.text((rx + 28 + zw + 14, cy + 68), f"·  {en_t}", font=ef, fill=accent)
+
+        zbf = font_zh(19)
+        ly = cy + 108
+        for line in wrap_cjk(d, zh_d, zbf, rw - 56)[:2]:
+            d.text((rx + 28, ly), line, font=zbf, fill=TEXT_ZH_SUB)
+            ly += 29
+        ebf = font_sans(18)
+        ly += 6
+        for line in wrap_text(d, en_d, ebf, rw - 56)[:2]:
+            d.text((rx + 28, ly), line, font=ebf, fill=TEXT_MUTED)
+            ly += 25
 
     return save_slide(img, OUT / "01-native-panel.png")
 
@@ -234,35 +328,72 @@ def build_01_native_panel() -> Path:
 def build_02_vanilla_rules() -> Path:
     img = make_gradient_canvas(1920, 1080)
     d = ImageDraw.Draw(img)
-    draw_header(
+    draw_bilingual_header(
         d,
-        "STRICT VANILLA RULES & RESULT BREAKDOWN",
-        "Every province check runs through the game's native rules — hover the result line to see every skip reason",
+        "VANILLA RULES & SUMMARY",
+        "严守原版规则 · 清晰汇总",
+        "每项校验均走游戏原生接口，执行完毕清晰汇总完成 / 跳过 / 失败计数",
+        "Native game checks everywhere — concise done / skipped / failed summary",
     )
 
     shot = Image.open(IMAGES / "result-tooltip.png").convert("RGB")
-    sx, sy, sw, sh = 80, 214, 1020, 712
+    sx, sy, sw, sh = 80, 188, 1010, 810
     d.rounded_rectangle((sx - 4, sy - 4, sx + sw + 4, sy + sh + 4), radius=20, fill=CARD_BG, outline=TEAL, width=3)
     paste_rounded(img, fit_cover(shot, sw, sh), (sx, sy), radius=16)
-    draw_pill(d, sx + 20, sy + 18, "LIVE CAPTURE  ·  Summary & Skip Tooltip", bg=TEAL_DARK, fg=TEXT_PRIMARY, outline=TEAL, size=18, pad_x=14, pad_y=6)
+    draw_pill(d, sx + 20, sy + 18, "LIVE CAPTURE · 简体中文界面与结果汇总", bg=TEAL_DARK, fg=TEXT_PRIMARY, outline=TEAL, size=17, pad_x=14, pad_y=6, cjk=True)
 
-    rx, rw, ch, gap = 1144, 696, 178, 26
+    rx, rw, ch, gap = 1126, 714, 186, 22
     rules = [
-        ("Governing Capacity Guard", "Verifies each area's exact capacity delta before converting; skips any state that would push you over cap.", GOLD),
-        ("Trade Company & Core Safe", "Skips areas containing any owned trade company province and never spends admin power on full cores.", TEAL),
-        ("Auto-Pause Workflow", "Automatically pauses the game before acting and leaves you paused so you can inspect results safely.", GOLD),
-        ("Zero Balance Changes", "Modifies only your own country's provinces through native eligibility checks, costs, rewards, and cooldowns.", TEAL),
+        (
+            "行政容量严格保护",
+            "Governing Capacity Guard",
+            "建州前核验新增容量，超容跳过，无法核验容量变化时立即安全停止。",
+            "Verifies each area's capacity delta, skipping oversized areas and stopping if unreadable.",
+            GOLD,
+        ),
+        (
+            "贸易公司与核心安全",
+            "Trade Company & Core Safe",
+            "含任意贸易公司省份的州整体跳过，且只建州不自动消耗行政点补核心。",
+            "Skips trade company areas and does not pay to create full cores.",
+            TEAL,
+        ),
+        (
+            "自动暂停 · 清晰反馈",
+            "Auto-Pause & Clear Summary",
+            "执行前自动暂停、完成后保持暂停，底部汇总完成 / 跳过 / 失败计数。",
+            "Auto-pauses before acting and keeps you paused to review the summary.",
+            GOLD,
+        ),
+        (
+            "零平衡改动 · 仅作用于本国",
+            "Zero Balance Changes",
+            "只操作玩家本国省份，全部沿用原版资格校验、代价、收益与冷却。",
+            "Native eligibility checks, monarch-point rewards, costs, and cooldowns.",
+            TEAL,
+        ),
     ]
-    for i, (title, desc, accent) in enumerate(rules):
+    for i, (zh_t, en_t, zh_d, en_d, accent) in enumerate(rules):
         cy = 188 + i * (ch + gap)
         d.rounded_rectangle((rx, cy, rx + rw, cy + ch), radius=16, fill=CARD_BG, outline=CARD_BORDER, width=2)
         d.rounded_rectangle((rx, cy + 20, rx + 7, cy + ch - 20), radius=3, fill=accent)
-        d.text((rx + 30, cy + 22), title, font=font_sans(25, "bold"), fill=TEXT_PRIMARY)
-        bf = font_sans(20)
-        ly = cy + 66
-        for line in wrap_text(d, desc, bf, rw - 56)[:3]:
-            d.text((rx + 30, ly), line, font=bf, fill=TEXT_MUTED)
-            ly += 31
+
+        zf = font_zh(23, bold=True)
+        ef = font_sans(18, "semibold")
+        d.text((rx + 28, cy + 20), zh_t, font=zf, fill=TEXT_PRIMARY)
+        zw = int(d.textlength(zh_t, font=zf))
+        d.text((rx + 28 + zw + 12, cy + 24), f"·  {en_t}", font=ef, fill=accent)
+
+        zbf = font_zh(18)
+        ly = cy + 62
+        for line in wrap_cjk(d, zh_d, zbf, rw - 52)[:2]:
+            d.text((rx + 28, ly), line, font=zbf, fill=TEXT_ZH_SUB)
+            ly += 27
+        ebf = font_sans(17)
+        ly += 6
+        for line in wrap_text(d, en_d, ebf, rw - 52)[:2]:
+            d.text((rx + 28, ly), line, font=ebf, fill=TEXT_MUTED)
+            ly += 23
 
     return save_slide(img, OUT / "02-vanilla-rules.png")
 
@@ -270,49 +401,75 @@ def build_02_vanilla_rules() -> Path:
 def build_03_multilingual_ecosystem() -> Path:
     img = make_gradient_canvas(1920, 1080)
     d = ImageDraw.Draw(img)
-    draw_header(
+    draw_bilingual_header(
         d,
-        "4 BUILT-IN UI LANGUAGES & HARMONY ECOSYSTEM",
-        "Native English, Chinese, Japanese, and Korean interface — subscribe alongside Harmony and Regional Combat",
+        "5 LANGUAGES & ECOSYSTEM",
+        "原生五语界面 · 和鸣生态",
+        "内置简中、繁中、英文、日文、韩文界面，与和鸣 Harmony、区域战斗组成官方生态",
+        "Native EN / ZH-CN / ZH-TW / JA / KO UI — pairs with Harmony & Regional Combat",
     )
 
-    # Top row: 3 real language UI snapshots side-by-side
+    # Top row: 3 real CJK UI snapshots side-by-side (English is already featured on Slide 1)
     shots = [
-        ("ENGLISH UI", IMAGES / "window-english.png", GOLD),
-        ("JAPANESE UI", IMAGES / "window-japanese.png", TEAL),
-        ("KOREAN UI", IMAGES / "window-korean.png", GOLD),
+        ("简体中文 · CHINESE UI", IMAGES / "window.png", GOLD),
+        ("日文 · JAPANESE UI", IMAGES / "window-japanese.png", TEAL),
+        ("韩文 · KOREAN UI", IMAGES / "window-korean.png", GOLD),
     ]
-    cw, ch, gap = 560, 390, 40
+    cw, ch, gap = 560, 384, 40
     for i, (tag, fp, accent) in enumerate(shots):
         x0 = 80 + i * (cw + gap)
-        y0 = 184
+        y0 = 182
         d.rounded_rectangle((x0 - 3, y0 - 3, x0 + cw + 3, y0 + ch + 3), radius=18, fill=CARD_BG, outline=accent, width=2)
         paste_rounded(img, fit_cover(Image.open(fp).convert("RGB"), cw, ch), (x0, y0), radius=14)
-        draw_pill(d, x0 + 16, y0 + 14, tag, bg=(18, 30, 44), fg=accent, outline=accent, size=16, pad_x=12, pad_y=5)
+        draw_pill(d, x0 + 16, y0 + 14, tag, bg=(18, 30, 44), fg=accent, outline=accent, size=15, pad_x=12, pad_y=5, cjk=True)
 
-    # Bottom ecosystem & setup banner
-    ey, eh = 626, 386
+    # Bottom bilingual ecosystem & setup banner
+    ey, eh = 608, 408
     d.rounded_rectangle((80, ey, 1840, ey + eh), radius=20, fill=(19, 34, 48), outline=GOLD_SOFT, width=2)
-    draw_pill(d, 112, ey + 28, "HOW TO INSTALL  ·  PART OF THE HARMONY ECOSYSTEM", bg=TEAL_DARK, fg=GOLD, outline=GOLD_SOFT, size=18)
+    draw_pill(d, 112, ey + 24, "安装步骤与和鸣生态  ·  HOW TO INSTALL & HARMONY ECOSYSTEM", bg=TEAL_DARK, fg=GOLD, outline=GOLD_SOFT, size=16, cjk=True)
 
     cols = [
-        ("STEP 1 · INSTALL HARMONY", f"Workshop ID {HARMONY_ID}", "Subscribe to Harmony and copy version.dll next to eu4.exe once. Harmony delivers HD CJK fonts, no-restart main menu, and faster saves & ticks.", TEAL),
-        ("STEP 2 · ENABLE THIS MOD", f"Workshop ID {MOD_ID}", "Subscribe to Convenience Tools and enable it in your Paradox Launcher playset (Harmony itself does not need to be in the playset).", GOLD),
-        ("ALSO TRY · REGIONAL COMBAT", f"Workshop ID {REGIONAL_COMBAT_ID}", "Assign any army an operating radius to automatically pursue visible enemies, retake lost provinces, and return to center when idle.", TEAL),
+        (
+            "STEP 1 · 安装和鸣 Harmony",
+            f"Workshop ID {HARMONY_ID}",
+            "订阅和鸣并复制 version.dll 到 eu4.exe 旁（仅需一次），解锁高清字体、免重启回主菜单与性能提速。",
+            "Subscribe to Harmony and copy version.dll next to eu4.exe once for HD CJK fonts & faster ticks.",
+            TEAL,
+        ),
+        (
+            "STEP 2 · 启用便捷工具",
+            f"Workshop ID {MOD_ID}",
+            "订阅本 Mod 并在启动器播放集中勾选启用（和鸣本体无需放进播放集），进游戏即可使用。",
+            "Subscribe and enable Convenience Tools in your Paradox Launcher playset (Harmony needs no slot).",
+            GOLD,
+        ),
+        (
+            "生态搭档 · 区域战斗",
+            f"Workshop ID {REGIONAL_COMBAT_ID}",
+            "给陆军划定作战半径，自动追击范围内可见敌军、收复本国失地并在空闲时返回中心。",
+            "Assign any army a radius to hunt visible enemies, retake lost provinces, and return when idle.",
+            TEAL,
+        ),
     ]
-    bw, bh, bgap = 540, 266, 36
-    for i, (head, wid_txt, body, accent) in enumerate(cols):
+    bw, bh, bgap = 540, 294, 36
+    for i, (head, wid_txt, zh_b, en_b, accent) in enumerate(cols):
         bx = 112 + i * (bw + bgap)
-        by = ey + 88
+        by = ey + 82
         d.rounded_rectangle((bx, by, bx + bw, by + bh), radius=16, fill=CARD_BG, outline=CARD_BORDER, width=2)
         d.rounded_rectangle((bx, by + 22, bx + 7, by + bh - 22), radius=3, fill=accent)
-        d.text((bx + 26, by + 22), head, font=font_sans(21, "bold"), fill=TEXT_PRIMARY)
-        d.text((bx + 26, by + 56), wid_txt, font=font_mono(18, bold=True), fill=accent)
-        bf = font_sans(19)
-        ly = by + 98
-        for line in wrap_text(d, body, bf, bw - 52)[:5]:
-            d.text((bx + 26, ly), line, font=bf, fill=TEXT_MUTED)
-            ly += 29
+        d.text((bx + 26, by + 20), head, font=font_zh(21, bold=True), fill=TEXT_PRIMARY)
+        d.text((bx + 26, by + 54), wid_txt, font=font_mono(18, bold=True), fill=accent)
+
+        zbf = font_zh(18)
+        ly = by + 92
+        for line in wrap_cjk(d, zh_b, zbf, bw - 52)[:3]:
+            d.text((bx + 26, ly), line, font=zbf, fill=TEXT_ZH_SUB)
+            ly += 28
+        ebf = font_sans(17)
+        ly += 8
+        for line in wrap_text(d, en_b, ebf, bw - 52)[:3]:
+            d.text((bx + 26, ly), line, font=ebf, fill=TEXT_MUTED)
+            ly += 24
 
     return save_slide(img, OUT / "03-multilingual-ecosystem.png")
 

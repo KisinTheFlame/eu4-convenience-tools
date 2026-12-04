@@ -8,11 +8,11 @@ A single-player Europa Universalis IV 1.37.5 mod built on Harmony. Open **Conven
 
 A click pauses the game and starts the operation immediately. There is no preview or second confirmation. The game stays paused afterward. Ineligible objects are skipped; a single result line names the operation and its counts, with reasons in its tooltip. The state buttons sit together above a separate conquest group; Close and Esc dismiss the window. A change of session or player country ends the batch. Operations do not resume after loading a save or reloading the extension.
 
-Texts are provided in English, Simplified Chinese, Japanese and Korean. Other player languages fall back to English. Multiplayer is not supported.
+Texts are provided in English, Simplified Chinese, Traditional Chinese, Japanese and Korean. Other player languages fall back to English. Multiplayer is not supported.
 
 ## Requirements and local use
 
-Requires [Harmony](https://steamcommunity.com/sharedfiles/filedetails/?id=3837775887) **0.4.0 or later** ([GitHub](https://github.com/KisinTheFlame/eu4-harmony)), with its `version.dll` installed as Harmony's instructions describe. Also see [Regional Combat](https://steamcommunity.com/sharedfiles/filedetails/?id=3837793510) ([GitHub](https://github.com/KisinTheFlame/eu4-regional-combat)) from the same Harmony ecosystem.
+Requires [Harmony](https://steamcommunity.com/sharedfiles/filedetails/?id=3837775887) **1.0.0 or later** ([GitHub](https://github.com/KisinTheFlame/eu4-harmony)), with its `version.dll` installed as Harmony's instructions describe. Also see [Regional Combat](https://steamcommunity.com/sharedfiles/filedetails/?id=3837793510) ([GitHub](https://github.com/KisinTheFlame/eu4-regional-combat)) from the same Harmony ecosystem.
 
 Enable Convenience Tools in your Paradox Launcher playset (Harmony itself does not need to be in your playset). For local use, enable `mod/` as a local Paradox mod alongside Harmony. The mod requests no sensitive capabilities and contains no native code or base-game rule overrides.
 
