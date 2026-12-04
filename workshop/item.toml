@@ -1,14 +1,12 @@
 # Convenience Tools Steam Workshop channels.
-# Public item stays 0 until Harmony 1.0.0 launch day; beta keeps the existing
-# friends-only item so testers stay unaffected while public launches fresh.
-published_file_id = 0
-required_public_item = 0
+published_file_id = 3850559528
+required_public_item = 3850559443
 
 beta_published_file_id = 3838535796
 required_beta_item = 3837775887
 
-# Companion Harmony ecosystem mod (beta id until public launch day).
-regional_combat_id = 3837793510
+# Companion Harmony ecosystem mod.
+regional_combat_id = 3850559487
 
 # Minimum Harmony release providing the required capability API.
 minimum_harmony_version = "1.0.0"

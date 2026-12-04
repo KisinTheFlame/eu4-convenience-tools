@@ -12,7 +12,7 @@ Texts are provided in English, Simplified Chinese, Traditional Chinese, Japanese
 
 ## Requirements and local use
 
-Requires [Harmony](https://steamcommunity.com/sharedfiles/filedetails/?id=3837775887) **1.0.0 or later** ([GitHub](https://github.com/KisinTheFlame/eu4-harmony)), with its `version.dll` installed as Harmony's instructions describe. Also see [Regional Combat](https://steamcommunity.com/sharedfiles/filedetails/?id=3837793510) ([GitHub](https://github.com/KisinTheFlame/eu4-regional-combat)) from the same Harmony ecosystem.
+Requires [Harmony](https://steamcommunity.com/sharedfiles/filedetails/?id=3850559443) **1.0.0 or later** ([GitHub](https://github.com/KisinTheFlame/eu4-harmony)), with its `version.dll` installed as Harmony's instructions describe. Also see [Regional Combat](https://steamcommunity.com/sharedfiles/filedetails/?id=3850559487) ([GitHub](https://github.com/KisinTheFlame/eu4-regional-combat)) from the same Harmony ecosystem.
 
 Enable Convenience Tools in your Paradox Launcher playset (Harmony itself does not need to be in your playset). For local use, enable `mod/` as a local Paradox mod alongside Harmony. The mod requests no sensitive capabilities and contains no native code or base-game rule overrides.
 
