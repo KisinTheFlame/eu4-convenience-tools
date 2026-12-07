@@ -53,3 +53,82 @@ test("an extension reload or new session cannot carry an unfinished batch", func
   assert(#mod:calls("province.raze") == 0)
   assert(mod:window("tools").raze.enabled == true)
 end)
+
+local function opened_subjects(language, relations)
+  local mod = open()
+  local list = relations or {
+    { kind = "subject", country = "ARM", subject_type = "vassal" },
+    { kind = "subject", country = "FOI", subject_type = "vassal" },
+  }
+  mod:world({
+    player = "FRA",
+    countries = { FRA = #list > 0 and { relations = list } or {} },
+    provinces = { { id = 183, name = "Paris", owner = "FRA" } },
+  })
+  local paused = false
+  local active = { ARM = false, FOI = true }
+  local raw = { ARM = 10000, FOI = 40000 }
+  mod:answer("time.get", function() return { paused = paused, speed = 2 } end)
+  mod:answer("time.pause", function() paused = true; return nil end)
+  mod:answer("subject.options", function(args)
+    local on = active[args.subject]
+    return { {
+      interaction = "divert_trade",
+      name = "Divert Trade",
+      active = on,
+      liberty_desire_change = on and -30000 or 30000,
+      can = true,
+    } }
+  end)
+  mod:answer("subject.liberty_desire", function(args)
+    local r = raw[args.subject]
+    local c = math.max(0, math.min(100000, r))
+    return { liberty_desire = c, raw = r, disloyal_at = 50000, disloyal = c >= 50000 }
+  end)
+  mod:answer("subject.interact", function(args)
+    active[args.subject] = not active[args.subject]
+    raw[args.subject] = raw[args.subject] + (active[args.subject] and 30000 or -30000)
+    return nil
+  end)
+  if language then mod:language(language) end
+  mod:session(nil)
+  mod:entry("tools")
+  return mod
+end
+
+test("divert trade and cancel divert trade work through the panel in all five languages", function()
+  local prefixes = {
+    simp_chinese = { "开启转移贸易", "取消转移贸易" },
+    trad_chinese = { "開啟轉移貿易", "取消轉移貿易" },
+    japanese = { "交易転送を有効化", "交易転送を解除" },
+    korean = { "무역력 이양 켜기", "무역력 이양 끄기" },
+    english = { "Divert trade", "Cancel divert trade" },
+  }
+  for language, pair in pairs(prefixes) do
+    local mod = opened_subjects(language)
+    mod:press("tools", "divert_trade")
+    for _ = 1, 6 do mod:frame() end
+    assert(#mod:errors() == 0, language .. ": " .. tostring(mod:errors()[1]))
+    assert(#mod:calls("subject.interact") == 1, language .. ": only ARM should be enabled")
+    local res1 = mod:window("tools").result.text
+    assert(res1:sub(1, #pair[1]) == pair[1], language .. ": " .. tostring(res1))
+    assert(mod:window("tools").result.tooltip ~= "" and not mod:window("tools").result.tooltip:find("CT_", 1, true))
+
+    mod:press("tools", "cancel_divert_trade")
+    for _ = 1, 6 do mod:frame() end
+    assert(#mod:errors() == 0, language .. ": " .. tostring(mod:errors()[1]))
+    assert(#mod:calls("subject.interact") == 3, language .. ": both ARM and FOI should be cancelled")
+    local res2 = mod:window("tools").result.text
+    assert(res2:sub(1, #pair[2]) == pair[2], language .. ": " .. tostring(res2))
+  end
+end)
+
+test("divert trade with no subjects reports 0/0/0 and a translated no-subjects tooltip", function()
+  local mod = opened_subjects("simp_chinese", {})
+  mod:press("tools", "divert_trade")
+  for _ = 1, 4 do mod:frame() end
+  assert(#mod:errors() == 0, tostring(mod:errors()[1]))
+  assert(#mod:calls("subject.interact") == 0)
+  assert(mod:window("tools").result.text == "开启转移贸易：完成0，跳过0，失败0", mod:window("tools").result.text)
+  assert(mod:window("tools").result.tooltip == "当前没有属国", mod:window("tools").result.tooltip)
+end)
