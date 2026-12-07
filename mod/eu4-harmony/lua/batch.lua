@@ -40,9 +40,26 @@ function M.new(action, session, provinces)
   end
   table.sort(owned)
   return {
-    action = action, session = session.number, player = session.player,
+    action = action, kind = "province", session = session.number, player = session.player,
     source = owned, scan = 1, seen = {}, candidates = {}, next = 1,
     phase = action == "raze" and "run" or "scan", reasons = {},
+    succeeded = 0, skipped = 0, failed = 0,
+  }
+end
+
+function M.new_subjects(action, session, country)
+  local seen, subjects = {}, {}
+  for _, r in ipairs(country.relations or {}) do
+    if r.kind == "subject" and not seen[r.country] then
+      seen[r.country] = true
+      subjects[#subjects + 1] = r.country
+    end
+  end
+  table.sort(subjects)
+  return {
+    action = action, kind = "subject", session = session.number, player = session.player,
+    candidates = subjects, next = 1, phase = "run", reasons = {},
+    empty_reason = #subjects == 0 and "CT_NO_SUBJECTS" or nil,
     succeeded = 0, skipped = 0, failed = 0,
   }
 end
@@ -50,6 +67,65 @@ end
 local function skip(job, why)
   job.skipped = job.skipped + 1
   reason(job, why)
+end
+
+local function find_interaction(options, key)
+  for _, option in ipairs(options) do
+    if option.interaction == key then return option end
+  end
+  return nil
+end
+
+local function run_subject(job, game)
+  local tag = job.candidates[job.next]
+  if not tag then job.phase = "done"; return end
+  job.next = job.next + 1
+  local country = must(game.country.get(job.player))
+  local still_subject = false
+  for _, r in ipairs(country.relations or {}) do
+    if r.kind == "subject" and r.country == tag then still_subject = true; break end
+  end
+  if not still_subject then skip(job, "CT_NO_LONGER_SUBJECT"); return end
+  local option = find_interaction(must(game.subject.options(tag)), "divert_trade")
+  if not option then skip(job, "CT_DIVERT_TRADE_UNAVAILABLE"); return end
+  local why = table.concat(option.reasons or {}, "\n")
+  if job.action == "divert_trade" then
+    if option.active then skip(job, "CT_ALREADY_DIVERTING_TRADE"); return end
+    if not option.can then skip(job, why ~= "" and why or "CT_NOT_ALLOWED"); return end
+    local delta = option.liberty_desire_change
+    if delta == nil then skip(job, "CT_LIBERTY_DESIRE_UNKNOWN"); return end
+    local ld = must(game.subject.liberty_desire(tag))
+    local projected_raw = ld.raw + delta
+    if projected_raw >= ld.disloyal_at or (ld.disloyal and delta >= 0) then
+      skip(job, "CT_LIBERTY_DESIRE_TOO_HIGH")
+      return
+    end
+    local _, err = game.subject.interact(tag, "divert_trade")
+    if err then
+      job.failed = job.failed + 1
+      reason(job, err.message or tostring(err))
+      return
+    end
+    job.succeeded = job.succeeded + 1
+    local after, after_err = game.subject.liberty_desire(tag)
+    if after_err then
+      reason(job, after_err.message or tostring(after_err))
+    elseif after.disloyal then
+      reason(job, "CT_LIBERTY_DESIRE_DISLOYAL_AFTER")
+    elseif after.raw ~= projected_raw then
+      reason(job, "CT_LIBERTY_DESIRE_CHANGED")
+    end
+  else
+    if not option.active then skip(job, "CT_NOT_DIVERTING_TRADE"); return end
+    if not option.can then skip(job, why ~= "" and why or "CT_NOT_ALLOWED"); return end
+    local _, err = game.subject.interact(tag, "divert_trade")
+    if err then
+      job.failed = job.failed + 1
+      reason(job, err.message or tostring(err))
+    else
+      job.succeeded = job.succeeded + 1
+    end
+  end
 end
 
 local function run_one(job, game)
@@ -121,6 +197,14 @@ function M.step(job, game)
   if not time.paused then
     must(game.time.pause())
     if not must(game.time.get()).paused then error("CT_PAUSE_FAILED", 0) end
+  end
+  if job.kind == "subject" then
+    local ok, why = pcall(run_subject, job, game)
+    if not ok then
+      job.failed = job.failed + 1
+      reason(job, why)
+    end
+    return job.phase == "done"
   end
   if job.action == "raze" and #job.candidates == 0 then job.candidates = job.source end
   if job.phase == "scan" then

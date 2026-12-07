@@ -2,7 +2,14 @@ local batch = require("batch")
 local running
 local status = { key = "CT_READY" }
 local details = ""
-local action_text = { make_territory = "CT_ABANDON", make_state = "CT_STATE", raze = "CT_RAZE" }
+local action_text = {
+  make_territory = "CT_ABANDON",
+  make_state = "CT_STATE",
+  raze = "CT_RAZE",
+  divert_trade = "CT_DIVERT_TRADE",
+  cancel_divert_trade = "CT_CANCEL_DIVERT_TRADE",
+}
+local subject_action = { divert_trade = true, cancel_divert_trade = true }
 
 local function must(value, err)
   if err then error(err.message or tostring(err), 0) end
@@ -21,6 +28,8 @@ local function paint(game)
   w.make_territory.enabled = enabled
   w.make_state.enabled = enabled
   w.raze.enabled = enabled
+  w.divert_trade.enabled = enabled
+  w.cancel_divert_trade.enabled = enabled
   w.result.text = status
   w.result.tooltip = { text = details }
 end
@@ -40,15 +49,20 @@ local function finish(job)
   for _, entry in ipairs(reasons) do
     lines[#lines + 1] = translated(entry[1]) .. " (" .. entry[2] .. ")"
   end
-  details = table.concat(lines, "\n")
+  if #lines == 0 and job.empty_reason then
+    details = translated(job.empty_reason)
+  else
+    details = table.concat(lines, "\n")
+  end
   log("batch " .. job.action .. ": " .. job.succeeded .. " succeeded, " .. job.skipped .. " skipped, " .. job.failed .. " failed")
+  if #reasons == 0 and job.empty_reason then log(job.empty_reason) end
   for _, entry in ipairs(reasons) do log(entry[1] .. ": " .. entry[2]) end
 end
 
 return {
   windows = {
     tools = {
-      size = { 508, 320 }, title = { key = "CT_TITLE" }, ribbon = "blue",
+      size = { 508, 408 }, title = { key = "CT_TITLE" }, ribbon = "blue",
       entry = { image = "gfx/interface/convenience_tools_entry.dds", tooltip = { key = "CT_TITLE" } },
       items = {
         { type = "row", at = { 24, 66 }, spacing = 8, align = "center", items = {
@@ -64,7 +78,15 @@ return {
           { type = "text", text = { key = "CT_CONQUEST" }, font = "heading", size = { 360, 28 } },
         } },
         { type = "button", name = "raze", text = { key = "CT_RAZE" }, size = { 224, 31 }, at = { 24, 195 } },
-        { type = "text", name = "result", text = { key = "CT_READY" }, size = { 460, 22 }, at = { 24, 238 } },
+        { type = "row", at = { 24, 242 }, spacing = 8, align = "center", items = {
+          { type = "icon", sprite = "GFX_diplomacy_leadvassal", size = { 34, 34 } },
+          { type = "text", text = { key = "CT_SUBJECTS" }, font = "heading", size = { 360, 28 } },
+        } },
+        { type = "row", at = { 24, 282 }, spacing = 12, items = {
+          { type = "button", name = "divert_trade", text = { key = "CT_DIVERT_TRADE" }, size = { 224, 31 } },
+          { type = "button", name = "cancel_divert_trade", text = { key = "CT_CANCEL_DIVERT_TRADE" }, size = { 224, 31 } },
+        } },
+        { type = "text", name = "result", text = { key = "CT_READY" }, size = { 460, 22 }, at = { 24, 325 } },
       },
     },
   },
@@ -84,7 +106,11 @@ return {
       if not session.player then error("CT_NO_COUNTRY", 0) end
       must(game.time.pause())
       if not must(game.time.get()).paused then error("CT_PAUSE_FAILED", 0) end
-      running = batch.new(action, session, must(game.province.list()))
+      if subject_action[action] then
+        running = batch.new_subjects(action, session, must(game.country.get(session.player)))
+      else
+        running = batch.new(action, session, must(game.province.list()))
+      end
       status = { key = "CT_RUNNING" }
     end)
     if not ok then status = { text = translated(tostring(why)) } end

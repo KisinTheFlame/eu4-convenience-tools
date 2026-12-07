@@ -174,3 +174,140 @@ test("the same development and cost use a stable area key", function()
   batch.sort(areas)
   assert(areas[1].area == "a")
 end)
+
+local function subject_fixture(subjects)
+  local f = { player = "FRA", number = 1, paused = false, calls = {}, subjects = subjects or {} }
+  local g = {
+    session = { get = function() return { player = f.player, number = f.number } end },
+    time = {
+      get = function() return { paused = f.paused } end,
+      pause = function() f.paused = true; return true end,
+    },
+    country = {
+      get = function(tag)
+        local relations = { { kind = "ally", country = "CAS" } }
+        for _, s in ipairs(f.subjects) do
+          if not s.gone then relations[#relations + 1] = { kind = "subject", country = s.tag, subject_type = s.kind or "vassal" } end
+        end
+        return { tag = tag, relations = relations }
+      end,
+    },
+    subject = {
+      options = function(tag)
+        for _, s in ipairs(f.subjects) do
+          if s.tag == tag then
+            if s.options_err then return nil, { message = s.options_err } end
+            if s.unavailable then return {} end
+            local delta = s.delta
+            if delta == nil and not s.unknown_delta then delta = 30000 end
+            if delta ~= nil and s.active then delta = -delta end
+            return { {
+              interaction = "divert_trade",
+              name = "Divert Trade",
+              active = s.active == true,
+              liberty_desire_change = delta,
+              can = s.can ~= false,
+              reasons = s.can == false and { "blocked by game" } or {},
+              cost = {},
+            } }
+          end
+        end
+        return nil, { message = "not a subject" }
+      end,
+      liberty_desire = function(tag)
+        for _, s in ipairs(f.subjects) do
+          if s.tag == tag then
+            if s.ld_err then return nil, { message = s.ld_err } end
+            local threshold = s.disloyal_at or 50000
+            local clamped = math.max(0, math.min(100000, s.raw))
+            return { liberty_desire = clamped, raw = s.raw, disloyal_at = threshold, disloyal = clamped >= threshold }
+          end
+        end
+        return nil, { message = "not a subject" }
+      end,
+      interact = function(tag, interaction)
+        f.calls[#f.calls + 1] = { tag, interaction }
+        for _, s in ipairs(f.subjects) do
+          if s.tag == tag then
+            if s.fail then return nil, { message = s.fail } end
+            s.active = not s.active
+            local step = s.after_delta or (s.delta or 30000)
+            if s.active then s.raw = s.raw + step else s.raw = s.raw - step end
+            return true
+          end
+        end
+        return nil, { message = "not a subject" }
+      end,
+    },
+  }
+  return f, g
+end
+
+test("divert trade enables loyal subjects in tag order, handles negative raw liberty desire, and enforces strict threshold", function()
+  local f, g = subject_fixture({
+    { tag = "FOI", raw = 19999 },         -- 49999 < 50000 -> enable
+    { tag = "ARM", raw = -15000 },        -- 15000 < 50000 -> enable (negative raw)
+    { tag = "BOU", raw = 20000 },         -- 50000 >= 50000 -> skip
+    { tag = "ORL", raw = 0, active = true },       -- already active -> skip
+    { tag = "C01", raw = 0, unavailable = true },  -- colony / unsupported -> skip
+  })
+  local job = batch.new_subjects("divert_trade", g.session.get(), g.country.get("FRA"))
+  finish(job, g)
+  assert(#f.calls == 2 and f.calls[1][1] == "ARM" and f.calls[2][1] == "FOI")
+  assert(job.succeeded == 2 and job.skipped == 3 and job.failed == 0)
+  assert(job.reasons.CT_LIBERTY_DESIRE_TOO_HIGH == 1)
+  assert(job.reasons.CT_ALREADY_DIVERTING_TRADE == 1)
+  assert(job.reasons.CT_DIVERT_TRADE_UNAVAILABLE == 1)
+  assert(f.paused)
+end)
+
+test("cancel divert trade disables every active subject regardless of loyalty and skips inactive or unsupported subjects", function()
+  local f, g = subject_fixture({
+    { tag = "FOI", raw = 85000, active = true },  -- disloyal but active -> cancel
+    { tag = "ARM", raw = 10000, active = true },  -- loyal and active -> cancel
+    { tag = "BOU", raw = 10000, active = false }, -- not active -> skip
+    { tag = "C01", raw = 0, unavailable = true }, -- unsupported -> skip
+  })
+  local job = batch.new_subjects("cancel_divert_trade", g.session.get(), g.country.get("FRA"))
+  finish(job, g)
+  assert(#f.calls == 2 and f.calls[1][1] == "ARM" and f.calls[2][1] == "FOI")
+  assert(job.succeeded == 2 and job.skipped == 2 and job.failed == 0)
+  assert(job.reasons.CT_NOT_DIVERTING_TRADE == 1)
+  assert(job.reasons.CT_DIVERT_TRADE_UNAVAILABLE == 1)
+end)
+
+test("unexpected post-enable liberty desire records reason and continues without reverting", function()
+  local f, g = subject_fixture({
+    { tag = "ARM", raw = 10000, after_delta = 45000 }, -- becomes 55000 disloyal
+    { tag = "BOU", raw = 10000, after_delta = 35000 }, -- becomes 45000 loyal but drifted
+    { tag = "FOI", raw = 0 },                          -- normal
+  })
+  local job = batch.new_subjects("divert_trade", g.session.get(), g.country.get("FRA"))
+  finish(job, g)
+  assert(#f.calls == 3, "must not revert or stop the batch")
+  assert(job.succeeded == 3 and job.failed == 0)
+  assert(job.reasons.CT_LIBERTY_DESIRE_DISLOYAL_AFTER == 1)
+  assert(job.reasons.CT_LIBERTY_DESIRE_CHANGED == 1)
+end)
+
+test("empty subject list finishes cleanly with empty_reason CT_NO_SUBJECTS", function()
+  local f, g = subject_fixture({})
+  local job = batch.new_subjects("divert_trade", g.session.get(), g.country.get("FRA"))
+  finish(job, g)
+  assert(#f.calls == 0 and job.succeeded == 0 and job.skipped == 0 and job.failed == 0)
+  assert(job.empty_reason == "CT_NO_SUBJECTS")
+end)
+
+test("subject batch skips subjects that cease to be subjects and continues past individual errors", function()
+  local f, g = subject_fixture({
+    { tag = "ARM", raw = 0, gone = false },
+    { tag = "BOU", raw = 0, fail = "refused" },
+    { tag = "FOI", raw = 0 },
+  })
+  local job = batch.new_subjects("divert_trade", g.session.get(), g.country.get("FRA"))
+  f.subjects[1].gone = true
+  finish(job, g)
+  assert(job.skipped == 1 and job.reasons.CT_NO_LONGER_SUBJECT == 1)
+  assert(job.failed == 1 and job.reasons.refused == 1)
+  assert(job.succeeded == 1 and #f.calls == 2)
+end)
