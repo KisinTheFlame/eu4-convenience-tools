@@ -1,18 +1,19 @@
 # Convenience Tools
 
-A single-player Europa Universalis IV 1.37.5 mod built on Harmony. Open **Convenience Tools** from the panel button strip to use three country-wide operations:
+A single-player Europa Universalis IV 1.37.5 mod built on Harmony. Open **Convenience Tools** from the panel button strip to run country-wide batch operations:
 
 - **Abandon states**. Uses the game's checks, leaving the capital state and any other ineligible state alone. State cores become territorial cores, as in the base game.
 - **Make states**. Leaves every area containing an owned trade company province alone. Tries areas by owned development, highest first; ties prefer lower additional governing cost, then the area's content key. An area that does not fit is skipped. Does not core provinces or reserve spare capacity.
 - **Raze**. Uses the game's rules, costs, rewards and cooldowns.
+- **Divert trade** / **Cancel divert trade**. Enables divert trade across eligible subjects in stable tag order using live liberty desire and predicted interaction deltas so no subject is pushed to or above the disloyalty threshold, or cancels divert trade across all active subjects regardless of loyalty.
 
-A click pauses the game and starts the operation immediately. There is no preview or second confirmation. The game stays paused afterward. Ineligible objects are skipped; a single result line names the operation and its counts, with reasons in its tooltip. The state buttons sit together above a separate conquest group; Close and Esc dismiss the window. A change of session or player country ends the batch. Operations do not resume after loading a save or reloading the extension.
+A click pauses the game and starts the operation immediately. There is no preview or second confirmation. The game stays paused afterward. Ineligible objects are skipped; a single result line names the operation and its counts, with reasons in its tooltip. The state buttons sit together above separate conquest and subject management groups; Close and Esc dismiss the window. A change of session or player country ends the batch. Operations do not resume after loading a save or reloading the extension.
 
 Texts are provided in English, Simplified Chinese, Traditional Chinese, Japanese and Korean. Other player languages fall back to English. Multiplayer is not supported.
 
 ## Requirements and local use
 
-Requires [Harmony](https://steamcommunity.com/sharedfiles/filedetails/?id=3850559443) **1.0.0 or later** ([GitHub](https://github.com/KisinTheFlame/eu4-harmony)), with its `version.dll` installed as Harmony's instructions describe. Also see [Regional Combat](https://steamcommunity.com/sharedfiles/filedetails/?id=3850559487) ([GitHub](https://github.com/KisinTheFlame/eu4-regional-combat)) from the same Harmony ecosystem.
+Requires [Harmony](https://steamcommunity.com/sharedfiles/filedetails/?id=3850559443) **1.2.0 or later** ([GitHub](https://github.com/KisinTheFlame/eu4-harmony)), with its `version.dll` installed as Harmony's instructions describe. Also see [Regional Combat](https://steamcommunity.com/sharedfiles/filedetails/?id=3850559487) ([GitHub](https://github.com/KisinTheFlame/eu4-regional-combat)) from the same Harmony ecosystem.
 
 Enable Convenience Tools in your Paradox Launcher playset (Harmony itself does not need to be in your playset). For local use, enable `mod/` as a local Paradox mod alongside Harmony. The mod requests no sensitive capabilities and contains no native code or base-game rule overrides.
 

@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.2.0
+
+Requires Harmony **1.2.0** or later.
+
+- Added a **Subject management** section to the **Convenience Tools** panel with side-by-side **Divert trade** and **Cancel divert trade** batch actions.
+- **Divert trade** checks each subject's live liberty desire and predicted interaction change so enabling divert trade never pushes a subject to or above the disloyalty threshold.
+- **Cancel divert trade** disables divert trade on all active subjects regardless of loyalty.
+- Updated UI translations in English, Simplified Chinese, Traditional Chinese, Japanese, and Korean.
+
 ## 0.1.0
 
 First release on the Steam Workshop.
