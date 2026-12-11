@@ -132,3 +132,209 @@ test("divert trade with no subjects reports 0/0/0 and a translated no-subjects t
   assert(mod:window("tools").result.text == "开启转移贸易：完成0，跳过0，失败0", mod:window("tools").result.text)
   assert(mod:window("tools").result.tooltip == "当前没有属国", mod:window("tools").result.tooltip)
 end)
+
+local function opened_build(language, opts)
+  opts = opts or {}
+  local mod = open()
+  local treasury = opts.treasury or 600
+  local built = {}
+  local paused = false
+  local catalog = {
+    { building = "workshop", name = opts.workshop_name or "Workshop", base_cost = 100000, is_manufactory = false },
+    { building = "temple", name = "Temple", base_cost = 100000, is_manufactory = false },
+    { building = "textile", name = "Textile Manufactory", base_cost = 500000, is_manufactory = true },
+  }
+  for _, extra in ipairs(opts.extras or {}) do
+    catalog[#catalog + 1] = extra
+  end
+  local panel = opts.panel or {
+    width = 396,
+    height = 488,
+    icons = {
+      { sprite = "GFX_banner_right_2", frame = 1, x = 248, y = 97 },
+      { sprite = "GFX_macro_buildings_category_strip", frame = 4, x = 265, y = 100 },
+    },
+    labels = {
+      { text = "Production", x = 294, y = 106, width = 90, height = 18, align = "left" },
+    },
+    slots = {
+      { building = "workshop", sprite = "GFX_workshop", x = 268, y = 129 },
+      { building = "temple", sprite = "GFX_temple", x = 268, y = 226 },
+      { building = "manufactory", sprite = "GFX_manufactory", x = 9, y = 420 },
+    },
+  }
+  mod:world({
+    player = "TUR",
+    countries = { TUR = { treasury = treasury } },
+    provinces = {
+      { id = 151, name = "Constantinople", owner = "TUR" },
+      { id = 148, name = "Selanik", owner = "TUR" },
+      { id = 146, name = "Athens", owner = "ATH" },
+    },
+  })
+  mod:answer("country.get", function(args)
+    return { tag = args.country or "TUR", treasury = treasury, relations = { { kind = "subject", country = "ATH", subject_type = "vassal" } } }
+  end)
+  mod:answer("time.get", function() return { paused = paused, speed = 2 } end)
+  mod:answer("time.pause", function() paused = true; return nil end)
+  mod:answer("building.catalog", catalog)
+  mod:answer("building.panel", panel)
+  mod:answer("building.candidates", function(args)
+    local b = args.building
+    local list = {}
+    if b == "workshop" or b == "storehouse" then
+      if not built[151 .. ":" .. b] then
+        list[#list + 1] = {
+          province = 151, owner = "TUR", resolved_building = b,
+          can = treasury >= 100, can_ignore_treasury = true,
+          cost = 100000, benefit = 500, benefit_per_cost = 5000, development = 30000,
+        }
+      end
+      if not built[148 .. ":" .. b] then
+        list[#list + 1] = {
+          province = 148, owner = "TUR", resolved_building = b,
+          can = treasury >= 200, can_ignore_treasury = true,
+          cost = 200000, benefit = 600, benefit_per_cost = 3000, development = 15000,
+        }
+      end
+      if args.include_subjects and not built[146 .. ":" .. b] then
+        list[#list + 1] = {
+          province = 146, owner = "ATH", resolved_building = b,
+          can = treasury >= 100, can_ignore_treasury = true,
+          cost = 100000, benefit = 800, benefit_per_cost = 8000, development = 12000,
+        }
+      end
+    end
+    return { building = b, treasury = math.floor(treasury * 1000 + 0.5), candidates = #list > 0 and list or nil }
+  end)
+  mod:answer("building.options", function(args)
+    local p = args.province
+    local cost = p == 148 and 200 or 100
+    local out = {}
+    for _, key in ipairs({ "workshop", "storehouse" }) do
+      if not built[p .. ":" .. key] then
+        out[#out + 1] = {
+          action = "build", building = key, can = treasury >= cost,
+          cost = { { resource = "ducats", amount = cost } },
+        }
+      end
+    end
+    return { province = p, options = #out > 0 and out or nil }
+  end)
+  mod:answer("building.build", function(args)
+    local cost = args.province == 148 and 200 or 100
+    built[args.province .. ":" .. args.building] = true
+    treasury = treasury - cost
+    return nil
+  end)
+  if language then mod:language(language) end
+  mod:session(nil)
+  mod:entry("tools")
+  mod:press("tools", "open_build")
+  mod:frame()
+  return mod
+end
+
+test("batch build window mirrors native building panel, uses native steppers and checkbox, omits treasury/affordable, and persists within session", function()
+  local mod = opened_build("english", { treasury = 600 })
+  local bw = mod:window("build")
+  assert(bw.open, "build sub-window should open: " .. tostring(mod:errors()[1]))
+  assert(bw.build_max.enabled == false, "execute buttons disabled before selecting a building")
+  assert(bw.toggle_subjects.frame == 1, "checkbox starts unchecked")
+
+  -- Select slot 1 (workshop)
+  mod:press("build", "b_1")
+  mod:press("build", "count_inc", { right = true })    -- 5 + 10 = 15
+  mod:press("build", "count_dec", { shift = true })    -- 15 - 5 = 10
+  mod:press("build", "reserve_inc", { shift = true })  -- 500 + 10 = 510
+  mod:press("build", "reserve_inc", { ctrl = true })   -- 510 + 1000 = 1510
+  mod:press("build", "reserve_dec", { right = true })  -- 1510 - 1000 = 510
+  mod:press("build", "toggle_subjects")
+  bw = mod:window("build")
+  assert(bw.count_value.text == "10", bw.count_value.text)
+  assert(bw.reserve_value.text == "510", bw.reserve_value.text)
+  assert(bw.toggle_subjects.frame == 2, "checkbox checked")
+  assert(bw.summary_title.text == "Workshop", bw.summary_title.text)
+  assert(bw.summary_info.text == "Buildable: 3", bw.summary_info.text)
+  assert(not bw.summary_info.text:find("Treasury", 1, true) and not bw.summary_info.text:find("affordable", 1, true))
+
+  -- Close and reopen in the same session: state persists.
+  mod:close("build")
+  mod:entry("tools")
+  mod:press("tools", "open_build")
+  mod:frame()
+  bw = mod:window("build")
+  assert(bw.count_value.text == "10" and bw.reserve_value.text == "510")
+  assert(bw.toggle_subjects.frame == 2 and bw.summary_title.text == "Workshop")
+
+  -- New session resets build state.
+  mod:session(nil)
+  mod:entry("tools")
+  mod:press("tools", "open_build")
+  mod:frame()
+  bw = mod:window("build")
+  assert(bw.count_value.text == "5" and bw.reserve_value.text == "500")
+  assert(bw.toggle_subjects.frame == 1 and bw.summary_title.text == "Select a building")
+  assert(#mod:errors() == 0, tostring(mod:errors()[1]))
+end)
+
+test("batch build runs across all five languages and mirrors tall multi-page mod building panels natively", function()
+  local markers = {
+    simp_chinese = "建造",
+    trad_chinese = "建造",
+    english = "Build",
+    japanese = "建設",
+    korean = "건설",
+  }
+  for language, marker in pairs(markers) do
+    local mod = opened_build(language, { treasury = 600 })
+    mod:press("build", "b_1") -- workshop
+    mod:press("build", "build_reserve") -- treasury 600, reserve 500 -> builds 151 (cost 100), skips 148 (cost 200)
+    for _ = 1, 6 do mod:frame() end
+    assert(#mod:errors() == 0, language .. ": " .. tostring(mod:errors()[1]))
+    assert(#mod:calls("building.build") == 1, language .. ": got " .. #mod:calls("building.build") .. " | " .. tostring(mod:window("build").build_result.text))
+    local res = mod:window("build").build_result.text
+    assert(res:find(marker, 1, true), language .. ": " .. tostring(res))
+    assert(not res:find("CT_", 1, true), language .. ": untranslated key in result")
+    local tip = mod:window("build").build_result.tooltip
+    assert(tip ~= "" and not tip:find("CT_", 1, true), language .. ": translated skip reason tooltip")
+  end
+
+  -- Tall mod panel (> 496px) paginates cleanly and builds a custom mod building on page 2.
+  local tall_panel = {
+    width = 420,
+    height = 660,
+    icons = {
+      { sprite = "GFX_banner_left_3", frame = 1, x = 4, y = 0 },
+      { sprite = "GFX_banner_left_3", frame = 1, x = 4, y = 550 },
+    },
+    labels = {
+      { text = "Vanilla", x = 44, y = 9, width = 100, height = 18, align = "left" },
+      { text = "Custom", x = 44, y = 559, width = 100, height = 18, align = "left" },
+    },
+    slots = {
+      { building = "workshop", sprite = "GFX_workshop", x = 9, y = 32 },
+      { building = "storehouse", sprite = "GFX_storehouse", x = 9, y = 582 },
+    },
+  }
+  local modded = opened_build("english", {
+    treasury = 600,
+    panel = tall_panel,
+    extras = { { building = "storehouse", name = "Storehouse", base_cost = 100000, is_manufactory = false } },
+  })
+  local bw = modded:window("build")
+  assert(bw.page_label.text == "1 / 2", bw.page_label.text)
+  assert(bw.b_1.visible == true and bw.b_2.visible == false, "page 1 shows slot 1 and hides page 2 slot 2")
+  modded:press("build", "page_next")
+  bw = modded:window("build")
+  assert(bw.page_label.text == "2 / 2", bw.page_label.text)
+  assert(bw.b_1.visible == false and bw.b_2.visible == true, "page 2 shows custom mod slot 2")
+  modded:press("build", "b_2")
+  modded:press("build", "toggle_subjects")
+  modded:press("build", "count_dec", { right = true }) -- 5 - 10 clamped to 1
+  modded:press("build", "build_count")
+  for _ = 1, 6 do modded:frame() end
+  assert(#modded:errors() == 0, tostring(modded:errors()[1]))
+  local calls = modded:calls("building.build")
+  assert(#calls == 1 and calls[1].province == 146 and calls[1].building == "storehouse", "subject province 146 has highest bpc")
+end)
