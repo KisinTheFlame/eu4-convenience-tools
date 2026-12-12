@@ -7,8 +7,20 @@ local function must(value, err)
 end
 
 local function reason(job, message)
-  message = tostring(message):match("^[^\r\n]*"):gsub("^runtime error: ", "")
-  job.reasons[message] = (job.reasons[message] or 0) + 1
+  local cleaned = tostring(message or ""):match("^[^\r\n]*"):gsub("^runtime error: ", "")
+  cleaned = cleaned:match("^%s*(.-)%s*$")
+  if cleaned == "" then cleaned = "CT_NOT_ALLOWED" end
+  job.reasons[cleaned] = (job.reasons[cleaned] or 0) + 1
+end
+
+local function first_reason(reasons)
+  for _, line in ipairs(reasons or {}) do
+    for part in tostring(line):gmatch("[^\r\n]+") do
+      local trimmed = part:match("^%s*(.-)%s*$")
+      if trimmed ~= "" then return trimmed end
+    end
+  end
+  return nil
 end
 
 local function allowed(game, province, action)
@@ -60,6 +72,31 @@ function M.new_subjects(action, session, country)
     action = action, kind = "subject", session = session.number, player = session.player,
     candidates = subjects, next = 1, phase = "run", reasons = {},
     empty_reason = #subjects == 0 and "CT_NO_SUBJECTS" or nil,
+    succeeded = 0, skipped = 0, failed = 0,
+  }
+end
+
+function M.new_tribute(tribute_type, session, country)
+  local seen, subjects = {}, {}
+  for _, r in ipairs(country.relations or {}) do
+    if r.kind == "subject" and not seen[r.country] then
+      seen[r.country] = true
+      subjects[#subjects + 1] = r.country
+    end
+  end
+  table.sort(subjects)
+  return {
+    action = "tribute_" .. tribute_type,
+    tribute_type = tribute_type,
+    kind = "tribute",
+    session = session.number,
+    player = session.player,
+    candidates = subjects,
+    next = 1,
+    phase = "run",
+    reasons = {},
+    saw_tributary = false,
+    empty_reason = #subjects == 0 and "CT_NO_TRIBUTARIES" or nil,
     succeeded = 0, skipped = 0, failed = 0,
   }
 end
@@ -125,6 +162,52 @@ local function run_subject(job, game)
     else
       job.succeeded = job.succeeded + 1
     end
+  end
+end
+
+local function find_tribute_option(options, key)
+  for _, option in ipairs(options or {}) do
+    if option.tribute_type == key then return option end
+  end
+  return nil
+end
+
+local function run_tribute(job, game)
+  local tag = job.candidates[job.next]
+  if not tag then
+    if not job.saw_tributary and job.succeeded == 0 and job.skipped == 0 and job.failed == 0 and not job.empty_reason then
+      job.empty_reason = "CT_NO_TRIBUTARIES"
+    end
+    job.phase = "done"
+    return
+  end
+  job.next = job.next + 1
+  local country = must(game.country.get(job.player))
+  local still_subject = false
+  for _, r in ipairs(country.relations or {}) do
+    if r.kind == "subject" and r.country == tag then still_subject = true; break end
+  end
+  if not still_subject then skip(job, "CT_NO_LONGER_SUBJECT"); return end
+  local info = must(game.subject.tribute_options(tag))
+  if not info.can_send_tribute then return end
+  job.saw_tributary = true
+  if info.current == job.tribute_type then
+    skip(job, "CT_ALREADY_TRIBUTE_TYPE")
+    return
+  end
+  local option = find_tribute_option(info.options, job.tribute_type)
+  if not option then skip(job, "CT_NOT_ALLOWED"); return end
+  if option.active then skip(job, "CT_ALREADY_TRIBUTE_TYPE"); return end
+  if not option.can then
+    skip(job, first_reason(option.reasons) or "CT_NOT_ALLOWED")
+    return
+  end
+  local _, err = game.subject.set_tribute(tag, job.tribute_type)
+  if err then
+    job.failed = job.failed + 1
+    reason(job, err.message or tostring(err))
+  else
+    job.succeeded = job.succeeded + 1
   end
 end
 
@@ -200,6 +283,14 @@ function M.step(job, game)
   end
   if job.kind == "subject" then
     local ok, why = pcall(run_subject, job, game)
+    if not ok then
+      job.failed = job.failed + 1
+      reason(job, why)
+    end
+    return job.phase == "done"
+  end
+  if job.kind == "tribute" then
+    local ok, why = pcall(run_tribute, job, game)
     if not ok then
       job.failed = job.failed + 1
       reason(job, why)

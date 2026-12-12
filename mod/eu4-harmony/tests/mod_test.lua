@@ -338,3 +338,179 @@ test("batch build runs across all five languages and mirrors tall multi-page mod
   local calls = modded:calls("building.build")
   assert(#calls == 1 and calls[1].province == 146 and calls[1].building == "storehouse", "subject province 146 has highest bpc")
 end)
+
+local function opened_tributaries(language, opts)
+  opts = opts or {}
+  local mod = open()
+  local relations = opts.relations or {
+    { kind = "subject", country = "KOR", subject_type = "tributary_state" },
+    { kind = "subject", country = "DAI", subject_type = "custom_mod_tributary" },
+    { kind = "subject", country = "RYU", subject_type = "tributary_state" },
+    { kind = "subject", country = "YAN", subject_type = "vassal" },
+  }
+  local state = opts.state or {
+    KOR = { can_send = true, current = "manpower", cooldown = false, small = false },
+    DAI = { can_send = true, current = "adm", cooldown = false, small = false },
+    RYU = { can_send = true, current = "manpower", cooldown = false, small = true },
+    YAN = { can_send = false },
+  }
+  mod:world({
+    player = "MNG",
+    countries = { MNG = #relations > 0 and { relations = relations } or {} },
+    provinces = { { id = 1816, name = "Beijing", owner = "MNG" } },
+  })
+  local paused = false
+  mod:answer("time.get", function() return { paused = paused, speed = 2 } end)
+  mod:answer("time.pause", function() paused = true; return nil end)
+  mod:answer("subject.tribute_options", function(args)
+    local s = state[args.subject]
+    if not s or not s.can_send then
+      return { can_send_tribute = false }
+    end
+    local types = {
+      { key = "none", name = "Nothing", amount = 0 },
+      { key = "cash", name = "Ducats", amount = 2000 },
+      { key = "adm", name = "Administrative Power", amount = s.small and 0 or 2000 },
+      { key = "dip", name = "Diplomatic Power", amount = s.small and 0 or 2000 },
+      { key = "mil", name = "Military Power", amount = s.small and 0 or 2000 },
+      { key = "manpower", name = "Manpower", amount = 300000 },
+    }
+    local out = {}
+    for _, t in ipairs(types) do
+      local active = s.current == t.key
+      local reasons = {}
+      local can = not active
+      if can and t.key ~= "none" and t.amount == 0 then
+        can = false
+        reasons[#reasons + 1] = "Amount too small"
+        reasons[#reasons + 1] = "Needs 34 total Development."
+      end
+      if can and s.cooldown then
+        can = false
+        reasons[#reasons + 1] = "You can only change Tribute once every month."
+      end
+      out[#out + 1] = {
+        tribute_type = t.key,
+        name = t.name,
+        active = active,
+        amount = t.amount,
+        can = can,
+        reasons = #reasons > 0 and reasons or nil,
+        cost = nil,
+      }
+    end
+    return {
+      can_send_tribute = true,
+      current = s.current,
+      cooldown_until = s.cooldown and { year = 1444, month = 12, day = 11 } or nil,
+      options = out,
+    }
+  end)
+  mod:answer("subject.set_tribute", function(args)
+    if opts.fail_on == args.subject then
+      error("simulated failure")
+    end
+    local s = state[args.subject]
+    s.current = args.tribute_type
+    s.cooldown = true
+    return nil
+  end)
+  if language then mod:language(language) end
+  mod:session(nil)
+  mod:entry("tools")
+  return mod, state
+end
+
+test("batch tribute switch ignores vassals, skips already-set and small tributaries, and composes cleanly with cooldown", function()
+  local mod, state = opened_tributaries("simp_chinese")
+  -- Right-click on a tribute button is ignored.
+  mod:press("tools", "tribute_adm", { right = true })
+  assert(#mod:calls("time.pause") == 0 and #mod:calls("subject.set_tribute") == 0)
+
+  -- 1) Click ADM: all 6 tribute buttons disable while running.
+  mod:press("tools", "tribute_adm")
+  local tw = mod:window("tools")
+  for _, btn in ipairs({ "tribute_none", "tribute_cash", "tribute_adm", "tribute_dip", "tribute_mil", "tribute_manpower" }) do
+    assert(tw[btn].enabled == false, btn .. " should be disabled while running")
+  end
+  for _ = 1, 8 do mod:frame() end
+  assert(#mod:errors() == 0, tostring(mod:errors()[1]))
+  tw = mod:window("tools")
+  for _, btn in ipairs({ "tribute_none", "tribute_cash", "tribute_adm", "tribute_dip", "tribute_mil", "tribute_manpower" }) do
+    assert(tw[btn].enabled == true, btn .. " should re-enable after finish")
+  end
+  local calls = mod:calls("subject.set_tribute")
+  assert(#calls == 1 and calls[1].subject == "KOR" and calls[1].tribute_type == "adm", "only KOR should switch to adm")
+  assert(state.KOR.current == "adm" and state.RYU.current == "manpower", "small RYU keeps original tribute without fallback")
+  assert(mod:window("tools").result.text == "贡品切为行政点：完成1，跳过2，失败0", mod:window("tools").result.text)
+  local tip = mod:window("tools").result.tooltip
+  assert(tip:find("当前已是该贡品类型", 1, true) and tip:find("Amount too small", 1, true), tip)
+
+  -- 2) Click Cash right after: DAI switches before RYU (tag order), while KOR stays adm on cooldown.
+  mod:press("tools", "tribute_cash")
+  for _ = 1, 8 do mod:frame() end
+  assert(#mod:errors() == 0, tostring(mod:errors()[1]))
+  calls = mod:calls("subject.set_tribute")
+  assert(#calls == 3 and calls[2].subject == "DAI" and calls[3].subject == "RYU", "DAI then RYU in sorted tag order")
+  assert(state.KOR.current == "adm" and state.DAI.current == "cash" and state.RYU.current == "cash")
+  assert(mod:window("tools").result.text == "贡品切为金币：完成2，跳过1，失败0", mod:window("tools").result.text)
+  assert(mod:window("tools").result.tooltip:find("once every month", 1, true), mod:window("tools").result.tooltip)
+
+  -- 3) Verify dip and manpower buttons end-to-end on a fresh session.
+  local mod2, state2 = opened_tributaries("english")
+  mod2:press("tools", "tribute_dip")
+  for _ = 1, 8 do mod2:frame() end
+  assert(#mod2:errors() == 0, tostring(mod2:errors()[1]))
+  assert(state2.DAI.current == "dip" and state2.KOR.current == "dip" and state2.RYU.current == "manpower")
+  assert(mod2:window("tools").result.text == "Tribute (Dip): done 2, skipped 1, failed 0", mod2:window("tools").result.text)
+
+  local mod3, state3 = opened_tributaries("english")
+  mod3:press("tools", "tribute_manpower")
+  for _ = 1, 8 do mod3:frame() end
+  assert(#mod3:errors() == 0, tostring(mod3:errors()[1]))
+  assert(state3.DAI.current == "manpower" and state3.KOR.current == "manpower" and state3.RYU.current == "manpower")
+  assert(mod3:window("tools").result.text == "Tribute (Manpower): done 1, skipped 2, failed 0", mod3:window("tools").result.text)
+end)
+
+test("batch tribute switch reports no tributaries cleanly and translates all five languages", function()
+  -- Only a vassal, no tributary subjects:
+  local vassal_only = opened_tributaries("simp_chinese", {
+    relations = { { kind = "subject", country = "YAN", subject_type = "vassal" } },
+    state = { YAN = { can_send = false } },
+  })
+  vassal_only:press("tools", "tribute_none")
+  for _ = 1, 4 do vassal_only:frame() end
+  assert(#vassal_only:errors() == 0, tostring(vassal_only:errors()[1]))
+  assert(#vassal_only:calls("subject.set_tribute") == 0)
+  assert(vassal_only:window("tools").result.text == "贡品切为无：完成0，跳过0，失败0", vassal_only:window("tools").result.text)
+  assert(vassal_only:window("tools").result.tooltip == "当前没有可切换贡品的朝贡国", vassal_only:window("tools").result.tooltip)
+
+  -- All five languages translate action names and empty reasons without leaking CT_ keys.
+  local prefixes = {
+    simp_chinese = "贡品切为军事点",
+    trad_chinese = "貢品切為軍事點",
+    english = "Tribute (Mil)",
+    japanese = "貢物（軍事点）",
+    korean = "조공(군사력)",
+  }
+  for language, prefix in pairs(prefixes) do
+    local mod = opened_tributaries(language, { relations = {}, state = {} })
+    mod:press("tools", "tribute_mil")
+    for _ = 1, 4 do mod:frame() end
+    assert(#mod:errors() == 0, language .. ": " .. tostring(mod:errors()[1]))
+    local res = mod:window("tools").result.text
+    assert(res:sub(1, #prefix) == prefix, language .. ": " .. tostring(res))
+    local tip = mod:window("tools").result.tooltip
+    assert(tip ~= "" and not tip:find("CT_", 1, true), language .. ": " .. tostring(tip))
+  end
+end)
+
+test("batch tribute switch continues past an individual failure without reverting earlier switches", function()
+  local mod, state = opened_tributaries("english", { fail_on = "DAI" })
+  mod:press("tools", "tribute_none")
+  for _ = 1, 8 do mod:frame() end
+  assert(#mod:errors() == 0, tostring(mod:errors()[1]))
+  assert(state.KOR.current == "none" and state.RYU.current == "none" and state.DAI.current == "adm")
+  assert(mod:window("tools").result.text == "Tribute (None): done 2, skipped 0, failed 1", mod:window("tools").result.text)
+  assert(mod:window("tools").result.tooltip:find("simulated failure", 1, true), mod:window("tools").result.tooltip)
+end)
