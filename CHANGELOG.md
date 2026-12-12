@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.3.0
+
+Requires Harmony **1.3.9** or later.
+
+- Added an **Economy / Batch build...** entry opening a dedicated batch-building window that mirrors the active vanilla or mod building panel layout (with pagination for tall mod panels and live buildable counts per slot).
+- **Batch build** supports three modes (**Build to max**, **Build fixed count**, and **Keep treasury reserve**), an **Include subjects** toggle, generic **Manufactory** trade-good resolution, benefit-per-cost candidate ranking, and live treasury verification before and after each build.
+- Added **Switch all tributaries' tribute** to **Subject management** with the six native tribute buttons (None, Ducats, Adm, Dip, Mil, Manpower), following vanilla rules for Mandate of Heaven, subject type, 1-month cooldown, and positive yearly amount while skipping already-matching tributaries.
+- Updated UI translations in English, Simplified Chinese, Traditional Chinese, Japanese, and Korean.
+
 ## 0.2.0
 
 Requires Harmony **1.2.0** or later.

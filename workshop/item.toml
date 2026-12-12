@@ -9,4 +9,4 @@ required_beta_item = 3837775887
 regional_combat_id = 3850559487
 
 # Minimum Harmony release providing the required capability API.
-minimum_harmony_version = "1.2.0"
+minimum_harmony_version = "1.3.9"
