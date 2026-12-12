@@ -311,3 +311,123 @@ test("subject batch skips subjects that cease to be subjects and continues past 
   assert(job.failed == 1 and job.reasons.refused == 1)
   assert(job.succeeded == 1 and #f.calls == 2)
 end)
+
+local function tribute_fixture(subjects)
+  local f = { session = 1, player = "MNG", paused = true, pause_calls = 0, calls = {}, subjects = subjects }
+  local g = {
+    session = { get = function() return { number = f.session, player = f.player } end },
+    time = {
+      get = function() return { paused = f.paused } end,
+      pause = function() f.paused = true; f.pause_calls = f.pause_calls + 1; return true end,
+    },
+    country = {
+      get = function(tag)
+        local rels = {}
+        for _, s in ipairs(f.subjects) do
+          if not s.gone then
+            rels[#rels + 1] = { kind = "subject", country = s.tag, subject_type = s.subject_type or "tributary_state" }
+          end
+        end
+        return { tag = tag, relations = rels }
+      end,
+    },
+    subject = {
+      tribute_options = function(tag)
+        for _, s in ipairs(f.subjects) do
+          if s.tag == tag then
+            if s.opt_err then return nil, { message = s.opt_err } end
+            if s.can_send == false then
+              return { can_send_tribute = false, options = {} }
+            end
+            if s.missing_options then
+              return { can_send_tribute = true, current = s.current, options = {} }
+            end
+            local opts = {}
+            for _, t in ipairs({ "none", "cash", "adm", "dip", "mil", "manpower" }) do
+              local active = s.active_override == t or s.current == t
+              local can = not active
+              local reasons = {}
+              if s.blocked and s.blocked[t] ~= nil then
+                can = false
+                reasons = s.blocked[t]
+              end
+              opts[#opts + 1] = { tribute_type = t, name = t, active = active, amount = can and 1000 or 0, can = can, reasons = reasons }
+            end
+            return { can_send_tribute = true, current = s.current, options = opts }
+          end
+        end
+        return nil, { message = "not a subject" }
+      end,
+      set_tribute = function(tag, tribute_type)
+        f.calls[#f.calls + 1] = { tag, tribute_type }
+        for _, s in ipairs(f.subjects) do
+          if s.tag == tag then
+            if s.fail then return nil, { message = s.fail } end
+            s.current = tribute_type
+            return true
+          end
+        end
+        return nil, { message = "not a subject" }
+      end,
+    },
+  }
+  return f, g
+end
+
+test("tribute batch deduplicates, orders by tag, ignores non-tributaries, sanitizes reasons, and handles active/missing options", function()
+  local f, g = tribute_fixture({
+    { tag = "KOR", current = "cash" },
+    { tag = "KOR", current = "cash" },                                       -- duplicate relation -> deduped
+    { tag = "DAI", current = "adm" },                                        -- current == target -> already
+    { tag = "AVA", current = "cash", active_override = "adm" },              -- option.active == true -> already
+    { tag = "RYU", current = "cash", blocked = { adm = { "", "\n  ", "  Amount too small  \nSecond line" } } },
+    { tag = "SYG", current = "cash", blocked = { adm = {} } },               -- empty reasons -> CT_NOT_ALLOWED
+    { tag = "KRC", current = "cash", missing_options = true },               -- missing option -> CT_NOT_ALLOWED
+    { tag = "YAN", can_send = false, subject_type = "vassal" },              -- vassal -> ignored
+    { tag = "CHM", current = "cash" },
+  })
+  local job = batch.new_tribute("adm", g.session.get(), g.country.get("MNG"))
+  finish(job, g)
+  assert(#f.calls == 2 and f.calls[1][1] == "CHM" and f.calls[2][1] == "KOR", "must run in sorted tag order")
+  assert(job.succeeded == 2 and job.skipped == 5 and job.failed == 0)
+  assert(job.reasons.CT_ALREADY_TRIBUTE_TYPE == 2)
+  assert(job.reasons["Amount too small"] == 1)
+  assert(job.reasons.CT_NOT_ALLOWED == 2)
+  assert(job.reasons[""] == nil, "must never record empty reason key")
+  assert(job.empty_reason == nil)
+end)
+
+test("tribute batch skips lost subjects, continues past query or set failures, and does not misreport CT_NO_TRIBUTARIES", function()
+  local f, g = tribute_fixture({
+    { tag = "AVA", current = "cash", gone = false },
+    { tag = "DAI", current = "cash", opt_err = "query failed" },
+  })
+  local job = batch.new_tribute("dip", g.session.get(), g.country.get("MNG"))
+  f.subjects[1].gone = true
+  finish(job, g)
+  assert(job.skipped == 1 and job.reasons.CT_NO_LONGER_SUBJECT == 1)
+  assert(job.failed == 1 and job.reasons["query failed"] == 1)
+  assert(job.empty_reason == nil, "must not set CT_NO_TRIBUTARIES when subjects were lost or errored")
+
+  -- Pure vassals only (0 tributaries, 0 skipped, 0 failed) DOES set CT_NO_TRIBUTARIES.
+  local _, g2 = tribute_fixture({ { tag = "YAN", can_send = false, subject_type = "vassal" } })
+  local job2 = batch.new_tribute("dip", g2.session.get(), g2.country.get("MNG"))
+  finish(job2, g2)
+  assert(job2.succeeded == 0 and job2.skipped == 0 and job2.failed == 0 and job2.empty_reason == "CT_NO_TRIBUTARIES")
+end)
+
+test("tribute batch re-pauses if unpaused mid-batch and stops on player or session change", function()
+  local f, g = tribute_fixture({
+    { tag = "AVA", current = "cash" },
+    { tag = "KOR", current = "cash" },
+  })
+  local job = batch.new_tribute("manpower", g.session.get(), g.country.get("MNG"))
+  f.paused = false
+  assert(not batch.step(job, g))
+  assert(f.paused and f.pause_calls == 1 and #f.calls == 1 and f.calls[1][1] == "AVA")
+
+  f.player = "KOR"
+  assert(batch.step(job, g))
+  assert(#f.calls == 1, "must stop before issuing any command for another country")
+  assert(job.reasons.CT_SESSION_CHANGED == 1)
+end)

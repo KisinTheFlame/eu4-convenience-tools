@@ -10,8 +10,23 @@ local action_text = {
   raze = "CT_RAZE",
   divert_trade = "CT_DIVERT_TRADE",
   cancel_divert_trade = "CT_CANCEL_DIVERT_TRADE",
+  tribute_none = "CT_TRIBUTE_NONE",
+  tribute_cash = "CT_TRIBUTE_CASH",
+  tribute_adm = "CT_TRIBUTE_ADM",
+  tribute_dip = "CT_TRIBUTE_DIP",
+  tribute_mil = "CT_TRIBUTE_MIL",
+  tribute_manpower = "CT_TRIBUTE_MANPOWER",
 }
 local subject_action = { divert_trade = true, cancel_divert_trade = true }
+local tribute_action = {
+  tribute_none = "none",
+  tribute_cash = "cash",
+  tribute_adm = "adm",
+  tribute_dip = "dip",
+  tribute_mil = "mil",
+  tribute_manpower = "manpower",
+}
+local TRIBUTE_BUTTONS = { "tribute_none", "tribute_cash", "tribute_adm", "tribute_dip", "tribute_mil", "tribute_manpower" }
 
 -- Session-scoped state for the batch building window (reset on new session).
 local build_open = false
@@ -514,6 +529,9 @@ local function paint(game)
   w.raze.enabled = enabled
   w.divert_trade.enabled = enabled
   w.cancel_divert_trade.enabled = enabled
+  for _, btn in ipairs(TRIBUTE_BUTTONS) do
+    w[btn].enabled = enabled
+  end
   w.open_build.enabled = enabled
   w.result.text = status
   w.result.tooltip = { text = details }
@@ -606,7 +624,7 @@ end
 return {
   windows = {
     tools = {
-      size = { 508, 496 }, title = { key = "CT_TITLE" }, ribbon = "blue",
+      size = { 508, 572 }, title = { key = "CT_TITLE" }, ribbon = "blue",
       entry = { image = "gfx/interface/convenience_tools_entry.dds", tooltip = { key = "CT_TITLE" } },
       items = {
         { type = "row", at = { 24, 66 }, spacing = 8, align = "center", items = {
@@ -630,12 +648,21 @@ return {
           { type = "button", name = "divert_trade", text = { key = "CT_DIVERT_TRADE" }, size = { 224, 31 } },
           { type = "button", name = "cancel_divert_trade", text = { key = "CT_CANCEL_DIVERT_TRADE" }, size = { 224, 31 } },
         } },
-        { type = "row", at = { 24, 329 }, spacing = 8, align = "center", items = {
+        { type = "text", text = { key = "CT_TRIBUTE_LABEL" }, size = { 460, 22 }, at = { 24, 323 } },
+        { type = "row", at = { 24, 347 }, spacing = 6, items = {
+          { type = "button", name = "tribute_none", sprite = "GFX_subject_tribute", frame = 1, size = { 42, 42 }, tooltip = { key = "CT_TRIBUTE_NONE_TIP" } },
+          { type = "button", name = "tribute_cash", sprite = "GFX_subject_tribute", frame = 2, size = { 42, 42 }, tooltip = { key = "CT_TRIBUTE_CASH_TIP" } },
+          { type = "button", name = "tribute_adm", sprite = "GFX_subject_tribute", frame = 3, size = { 42, 42 }, tooltip = { key = "CT_TRIBUTE_ADM_TIP" } },
+          { type = "button", name = "tribute_dip", sprite = "GFX_subject_tribute", frame = 4, size = { 42, 42 }, tooltip = { key = "CT_TRIBUTE_DIP_TIP" } },
+          { type = "button", name = "tribute_mil", sprite = "GFX_subject_tribute", frame = 5, size = { 42, 42 }, tooltip = { key = "CT_TRIBUTE_MIL_TIP" } },
+          { type = "button", name = "tribute_manpower", sprite = "GFX_subject_tribute", frame = 6, size = { 42, 42 }, tooltip = { key = "CT_TRIBUTE_MANPOWER_TIP" } },
+        } },
+        { type = "row", at = { 24, 405 }, spacing = 8, align = "center", items = {
           { type = "icon", sprite = "GFX_macro_buildings_category_strip", frame = 4, size = { 26, 26 } },
           { type = "text", text = { key = "CT_ECONOMY" }, font = "heading", size = { 360, 28 } },
         } },
-        { type = "button", name = "open_build", text = { key = "CT_OPEN_BUILD" }, size = { 224, 31 }, at = { 24, 367 } },
-        { type = "text", name = "result", text = { key = "CT_READY" }, size = { 460, 22 }, at = { 24, 412 } },
+        { type = "button", name = "open_build", text = { key = "CT_OPEN_BUILD" }, size = { 224, 31 }, at = { 24, 443 } },
+        { type = "text", name = "result", text = { key = "CT_READY" }, size = { 460, 22 }, at = { 24, 488 } },
       },
     },
     build = {
@@ -713,7 +740,9 @@ return {
         if not session.player then error("CT_NO_COUNTRY", 0) end
         must(game.time.pause())
         if not must(game.time.get()).paused then error("CT_PAUSE_FAILED", 0) end
-        if subject_action[action] then
+        if tribute_action[action] then
+          running = batch.new_tribute(tribute_action[action], session, must(game.country.get(session.player)))
+        elseif subject_action[action] then
           running = batch.new_subjects(action, session, must(game.country.get(session.player)))
         else
           running = batch.new(action, session, must(game.province.list()))
