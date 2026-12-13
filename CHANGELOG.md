@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.3.1
+
+Requires Harmony **1.3.9** or later.
+
+- Reduced idle frame overhead by caching widget property writes and only repainting when the open window's state actually changes (returning immediately when both windows are closed).
+- Smoothed out frame spikes when opening the **Batch build** window and during batch building by scanning one building per frame on open and capping per-frame skipped-province checks with cached treasury reads.
+
 ## 0.3.0
 
 Requires Harmony **1.3.9** or later.
