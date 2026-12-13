@@ -28,9 +28,13 @@ local tribute_action = {
 }
 local TRIBUTE_BUTTONS = { "tribute_none", "tribute_cash", "tribute_adm", "tribute_dip", "tribute_mil", "tribute_manpower" }
 
--- Session-scoped state for the batch building window (reset on new session).
+-- Session-scoped state for the tool and batch building windows (reset on new session).
+local tools_open = false
 local build_open = false
 local build_defined = false
+local last_enabled = nil
+local written = { tools = {}, build = {} }
+local NIL_SENTINEL = {}
 local selected_building = nil
 local build_count_n = 5
 local build_reserve_x = 500
@@ -373,6 +377,36 @@ local function load_catalog(game)
   return true
 end
 
+local function same_value(a, b)
+  if a == b then return true end
+  if a == NIL_SENTINEL or b == NIL_SENTINEL then return false end
+  if type(a) ~= "table" or type(b) ~= "table" then return false end
+  if a.key ~= b.key or a.text ~= b.text then return false end
+  local av, bv = a.values, b.values
+  if av == bv then return true end
+  if type(av) ~= "table" or type(bv) ~= "table" then return false end
+  for k, v in pairs(av) do
+    if bv[k] ~= v then return false end
+  end
+  for k in pairs(bv) do
+    if av[k] == nil then return false end
+  end
+  return true
+end
+
+local function set_prop(win, win_name, widget, prop, value)
+  local wcache = written[win_name]
+  local pcache = wcache[widget]
+  if not pcache then
+    pcache = {}
+    wcache[widget] = pcache
+  end
+  local encoded = value == nil and NIL_SENTINEL or value
+  if same_value(pcache[prop], encoded) then return end
+  win[widget][prop] = value
+  pcache[prop] = encoded
+end
+
 local function ensure_build_window_defined(game)
   if build_defined then return end
   if not catalog_loaded then load_catalog(game) end
@@ -381,6 +415,7 @@ local function ensure_build_window_defined(game)
     panel = fallback_vanilla_panel()
   end
   game.window.define("build", make_build_window_spec(panel))
+  written.build = {}
   build_defined = true
 end
 
@@ -419,9 +454,13 @@ local function queue_scan(game)
   end
 end
 
-local function reset_build_session()
+local function reset_session_ui()
+  tools_open = false
   build_open = false
   build_defined = false
+  last_enabled = nil
+  written.tools = {}
+  written.build = {}
   selected_building = nil
   build_count_n = 5
   build_reserve_x = 500
@@ -446,95 +485,99 @@ local function paint_build(game, enabled)
 
   if total_pages > 1 then
     for _, d in ipairs(page_decor) do
-      w[d.name].visible = (d.page == current_page)
+      set_prop(w, "build", d.name, "visible", d.page == current_page)
     end
-    w.page_label.text = { text = current_page .. " / " .. total_pages }
-    w.page_prev.enabled = enabled and current_page > 1
-    w.page_next.enabled = enabled and current_page < total_pages
+    set_prop(w, "build", "page_label", "text", { text = current_page .. " / " .. total_pages })
+    set_prop(w, "build", "page_prev", "enabled", enabled and current_page > 1)
+    set_prop(w, "build", "page_next", "enabled", enabled and current_page < total_pages)
   end
 
   for idx, slot in ipairs(panel_slots) do
     local visible = (slot.page == current_page)
     local key = slot.building
-    local btn = w["b_" .. idx]
-    local lbl = w["n_" .. idx]
-    btn.visible = visible
-    lbl.visible = visible
+    local btn_name = "b_" .. idx
+    local lbl_name = "n_" .. idx
+    set_prop(w, "build", btn_name, "visible", visible)
+    set_prop(w, "build", lbl_name, "visible", visible)
     if visible then
       local c = counts[key]
       local is_selected = (selected_building == key)
       local name = building_display_name(key)
       if c == nil then
-        btn.enabled = enabled
-        btn.tooltip = { text = name }
-        lbl.text = is_selected and { text = "§G[*]§!" } or { key = "CT_READY" }
+        set_prop(w, "build", btn_name, "enabled", enabled)
+        set_prop(w, "build", btn_name, "tooltip", { text = name })
+        set_prop(w, "build", lbl_name, "text", is_selected and { text = "§G[*]§!" } or { key = "CT_READY" })
       elseif c.eligible > 0 then
-        btn.enabled = enabled
-        btn.tooltip = { key = "CT_BUILD_SLOT_TIP", values = { NAME = name, ELIGIBLE = c.eligible } }
+        set_prop(w, "build", btn_name, "enabled", enabled)
+        set_prop(w, "build", btn_name, "tooltip", { key = "CT_BUILD_SLOT_TIP", values = { NAME = name, ELIGIBLE = c.eligible } })
         if is_selected then
-          lbl.text = { text = "§G[" .. c.eligible .. "]§!" }
+          set_prop(w, "build", lbl_name, "text", { text = "§G[" .. c.eligible .. "]§!" })
         else
-          lbl.text = { text = tostring(c.eligible) }
+          set_prop(w, "build", lbl_name, "text", { text = tostring(c.eligible) })
         end
       else
-        btn.enabled = false
-        btn.tooltip = { key = "CT_BUILD_SLOT_UNAVAILABLE", values = { NAME = name } }
-        lbl.text = is_selected and { text = "§Y[0]§!" } or { key = "CT_READY" }
+        set_prop(w, "build", btn_name, "enabled", false)
+        set_prop(w, "build", btn_name, "tooltip", { key = "CT_BUILD_SLOT_UNAVAILABLE", values = { NAME = name } })
+        set_prop(w, "build", lbl_name, "text", is_selected and { text = "§Y[0]§!" } or { key = "CT_READY" })
       end
     end
   end
 
   if selected_building then
-    w.summary_title.text = { text = building_display_name(selected_building) }
+    set_prop(w, "build", "summary_title", "text", { text = building_display_name(selected_building) })
     local c = counts[selected_building]
     if c then
-      w.summary_info.text = { key = "CT_BUILD_SUMMARY", values = { ELIGIBLE = c.eligible } }
+      set_prop(w, "build", "summary_info", "text", { key = "CT_BUILD_SUMMARY", values = { ELIGIBLE = c.eligible } })
     else
-      w.summary_info.text = { key = "CT_BUILD_LOADING" }
+      set_prop(w, "build", "summary_info", "text", { key = "CT_BUILD_LOADING" })
     end
   else
-    w.summary_title.text = { key = "CT_BUILD_PICK_PROMPT" }
-    w.summary_info.text = { key = "CT_READY" }
+    set_prop(w, "build", "summary_title", "text", { key = "CT_BUILD_PICK_PROMPT" })
+    set_prop(w, "build", "summary_info", "text", { key = "CT_READY" })
   end
 
-  w.toggle_subjects.enabled = enabled
-  w.toggle_subjects.frame = include_subjects and 2 or 1
+  set_prop(w, "build", "toggle_subjects", "enabled", enabled)
+  set_prop(w, "build", "toggle_subjects", "frame", include_subjects and 2 or 1)
 
-  w.count_value.text = { key = "CT_BUILD_COUNT_VAL", values = { N = build_count_n } }
-  w.reserve_value.text = { text = tostring(build_reserve_x) }
-  w.count_dec.enabled = enabled and build_count_n > 1
-  w.count_inc.enabled = enabled
-  w.reserve_dec.enabled = enabled and build_reserve_x > 0
-  w.reserve_inc.enabled = enabled
+  set_prop(w, "build", "count_value", "text", { key = "CT_BUILD_COUNT_VAL", values = { N = build_count_n } })
+  set_prop(w, "build", "reserve_value", "text", { text = tostring(build_reserve_x) })
+  set_prop(w, "build", "count_dec", "enabled", enabled and build_count_n > 1)
+  set_prop(w, "build", "count_inc", "enabled", enabled)
+  set_prop(w, "build", "reserve_dec", "enabled", enabled and build_reserve_x > 0)
+  set_prop(w, "build", "reserve_inc", "enabled", enabled)
 
   local can_go = enabled and selected_building ~= nil
   local go_tip = selected_building == nil and { key = "CT_BUILD_NO_SELECTION" } or nil
-  w.build_max.enabled = can_go
-  w.build_count.enabled = can_go
-  w.build_reserve.enabled = can_go
-  w.build_max.tooltip = go_tip
-  w.build_count.tooltip = go_tip
-  w.build_reserve.tooltip = go_tip
+  set_prop(w, "build", "build_max", "enabled", can_go)
+  set_prop(w, "build", "build_count", "enabled", can_go)
+  set_prop(w, "build", "build_reserve", "enabled", can_go)
+  set_prop(w, "build", "build_max", "tooltip", go_tip)
+  set_prop(w, "build", "build_count", "tooltip", go_tip)
+  set_prop(w, "build", "build_reserve", "tooltip", go_tip)
 
-  w.build_result.text = build_status
-  w.build_result.tooltip = { text = build_details }
+  set_prop(w, "build", "build_result", "text", build_status)
+  set_prop(w, "build", "build_result", "tooltip", { text = build_details })
 end
 
-local function paint(game)
+local function paint(game, enabled_override)
   local w = game.window.tools
-  local session = game.session.get()
-  local enabled = running == nil and session ~= nil and session.player ~= nil
-  w.make_territory.enabled = enabled
-  w.make_state.enabled = enabled
-  w.raze.enabled = enabled
-  w.divert_trade.enabled = enabled
-  w.cancel_divert_trade.enabled = enabled
-  for _, btn in ipairs(TRIBUTE_BUTTONS) do
-    w[btn].enabled = enabled
+  local enabled = enabled_override
+  if enabled == nil then
+    local session = game.session.get()
+    enabled = running == nil and session ~= nil and session.player ~= nil
   end
-  w.open_build.enabled = enabled
-  w.result.text = status
-  w.result.tooltip = { text = details }
+  last_enabled = enabled
+  set_prop(w, "tools", "make_territory", "enabled", enabled)
+  set_prop(w, "tools", "make_state", "enabled", enabled)
+  set_prop(w, "tools", "raze", "enabled", enabled)
+  set_prop(w, "tools", "divert_trade", "enabled", enabled)
+  set_prop(w, "tools", "cancel_divert_trade", "enabled", enabled)
+  for _, btn in ipairs(TRIBUTE_BUTTONS) do
+    set_prop(w, "tools", btn, "enabled", enabled)
+  end
+  set_prop(w, "tools", "open_build", "enabled", enabled)
+  set_prop(w, "tools", "result", "text", status)
+  set_prop(w, "tools", "result", "tooltip", { text = details })
   if build_open then
     paint_build(game, enabled)
   end
@@ -674,19 +717,26 @@ return {
 
   on_session = function(game)
     running, status, details = nil, { key = "CT_READY" }, ""
-    reset_build_session()
+    reset_session_ui()
     paint(game)
   end,
 
   on_window = function(game, name, open)
-    if name == "build" then
+    if name == "tools" then
+      tools_open = open
+      if open then
+        paint(game)
+      end
+    elseif name == "build" then
       local was_open = build_open
       build_open = open
       if open and not was_open then
         ensure_build_window_defined(game)
         queue_scan(game)
       end
-      paint(game)
+      if open then
+        paint(game)
+      end
     end
   end,
 
@@ -811,17 +861,27 @@ return {
         else
           finish(job)
         end
+        paint(game)
       end
-    elseif build_open and scan_index <= #scan_queue then
-      for _ = 1, 2 do
+      return
+    end
+    if build_open and scan_index <= #scan_queue then
+      while scan_index <= #scan_queue do
         local key = scan_queue[scan_index]
-        if not key then break end
         scan_index = scan_index + 1
-        if not counts[key] then
+        if key and not counts[key] then
           scan_one(game, key)
+          paint(game)
+          return
         end
       end
     end
-    paint(game)
+    if tools_open or build_open then
+      local session = game.session.get()
+      local enabled = session ~= nil and session.player ~= nil
+      if enabled ~= last_enabled then
+        paint(game, enabled)
+      end
+    end
   end,
 }
