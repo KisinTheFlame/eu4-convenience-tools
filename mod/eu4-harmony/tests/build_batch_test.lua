@@ -224,3 +224,65 @@ test("individual command failure continues, session change aborts, and empty can
   finish(je, ge)
   assert(#fe.calls == 0 and je.empty_reason == "CT_BUILD_NO_CANDIDATES")
 end)
+
+test("skip loop is bounded per frame and reuses live treasury read across skips within the same frame", function()
+  local provinces = {}
+  for id = 1, 6 do
+    provinces[id] = { province = id, resolved_building = "temple", cost = 200000, benefit_per_cost = 7000 - id * 100, development = 10000 }
+  end
+  local f, g = fixture({ treasury = 50, provinces = provinces })
+  local country_reads = 0
+  local orig_get = g.country.get
+  g.country.get = function(tag)
+    country_reads = country_reads + 1
+    return orig_get(tag)
+  end
+
+  local job = build_batch.new("max", "temple", "Temple", false, nil, g.session.get(), make_snapshot(f, "temple"))
+  local done1 = build_batch.step(job, g)
+  assert(not done1, "6 skips should span more than 1 frame with a 4-skip per-frame budget")
+  assert(job.skipped == 4 and country_reads == 1, "first frame skips 4 provinces with 1 treasury read")
+
+  local done2 = build_batch.step(job, g)
+  assert(done2 and job.skipped == 6 and job.reasons.CT_BUILD_NO_TREASURY == 6 and country_reads == 2)
+
+  -- Zero treasury is cached as truthy across skips, and mixed skips + 1 build stops immediately after the build.
+  local fz, gz = fixture({
+    treasury = 0,
+    provinces = {
+      { province = 1, resolved_building = "temple", cost = 100000, benefit_per_cost = 6000, development = 10000 },
+      { province = 2, resolved_building = "temple", cost = 100000, benefit_per_cost = 5000, development = 10000 },
+      { province = 3, resolved_building = "temple", cost = 100000, benefit_per_cost = 4000, development = 10000 },
+    },
+  })
+  local zero_reads = 0
+  local orig_zero = gz.country.get
+  gz.country.get = function(tag)
+    zero_reads = zero_reads + 1
+    return orig_zero(tag)
+  end
+  local jz = build_batch.new("max", "temple", "Temple", false, nil, gz.session.get(), make_snapshot(fz, "temple"))
+  assert(build_batch.step(jz, gz) and jz.skipped == 3 and zero_reads == 1, "zero treasury should still cache within a skip frame")
+
+  local fm, gm = fixture({
+    treasury = 150,
+    provinces = {
+      { province = 1, resolved_building = "temple", cost = 200000, benefit_per_cost = 7000, development = 10000 }, -- skip
+      { province = 2, resolved_building = "temple", cost = 200000, benefit_per_cost = 6000, development = 10000 }, -- skip
+      { province = 3, resolved_building = "temple", cost = 100000, benefit_per_cost = 5000, development = 10000 }, -- build
+      { province = 4, resolved_building = "temple", cost = 50000,  benefit_per_cost = 4000, development = 10000 }, -- deferred to next frame
+    },
+  })
+  local mixed_reads = 0
+  local orig_mixed = gm.country.get
+  gm.country.get = function(tag)
+    mixed_reads = mixed_reads + 1
+    return orig_mixed(tag)
+  end
+  local jm = build_batch.new("max", "temple", "Temple", false, nil, gm.session.get(), make_snapshot(fm, "temple"))
+  assert(not build_batch.step(jm, gm), "frame should stop after 1 build and leave province 4 for the next frame")
+  assert(jm.skipped == 2 and jm.succeeded == 1 and #fm.calls == 1 and fm.calls[1][1] == 3)
+  assert(mixed_reads == 2, "1 pre-build cached read + 1 post-build live verification read, got " .. tostring(mixed_reads))
+  finish(jm, gm)
+  assert(jm.succeeded == 2 and #fm.calls == 2 and fm.calls[2][1] == 4)
+end)

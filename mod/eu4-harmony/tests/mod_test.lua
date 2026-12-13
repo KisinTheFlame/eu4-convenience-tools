@@ -514,3 +514,54 @@ test("batch tribute switch continues past an individual failure without revertin
   assert(mod:window("tools").result.text == "Tribute (None): done 2, skipped 0, failed 1", mod:window("tools").result.text)
   assert(mod:window("tools").result.tooltip:find("simulated failure", 1, true), mod:window("tools").result.tooltip)
 end)
+
+test("idle frames skip work when closed, scan one building per frame, and stay in sync on state changes", function()
+  local mod = opened_build("english", { treasury = 600 })
+  -- opened_build ran 1 frame (slot 1 of 3); verify strictly 1 building scanned per frame.
+  assert(#mod:calls("building.candidates") == 1, "frame 1 scans 1 building")
+  mod:frame()
+  assert(#mod:calls("building.candidates") == 2, "frame 2 scans 1 building")
+  mod:frame()
+  assert(#mod:calls("building.candidates") == 3, "frame 3 scans 1 building")
+
+  -- Additional idle frames while open must not re-scan buildings.
+  for _ = 1, 10 do mod:frame() end
+  assert(#mod:calls("building.candidates") == 3)
+
+  -- Selecting a building clears the no-selection tooltip; player observer transitions update enabled state while open.
+  mod:press("build", "b_1")
+  assert(mod:window("build").build_max.enabled == true)
+  assert(mod:window("build").build_max.tooltip == "", "selecting a building clears CT_BUILD_NO_SELECTION tooltip")
+  local observe = true
+  mod:answer("session.get", function()
+    local res = { number = 1, observing = observe, date = { year = 1444, month = 11, day = 11 } }
+    if not observe then res.player = "TUR" end
+    return res
+  end)
+  mod:frame()
+  assert(mod:window("build").build_max.enabled == false, "clearing player disables buttons on open window")
+  observe = false
+  mod:frame()
+  assert(mod:window("build").build_max.enabled == true, "restoring player re-enables buttons on open window")
+
+  -- Closing build mid-batch still finishes and repaints result + re-enabled buttons when reopened.
+  mod:press("build", "build_count")
+  mod:close("build")
+  for _ = 1, 6 do mod:frame() end
+  mod:entry("tools")
+  mod:press("tools", "open_build")
+  mod:frame()
+  local bw = mod:window("build")
+  assert(bw.build_max.enabled == true, "reopening after background finish re-enables execute buttons")
+  assert(bw.build_result.text:find("Build", 1, true), "reopening shows finished build result: " .. tostring(bw.build_result.text))
+
+  -- Closing build mid-scan (1 of 2 remaining queued slots scanned) stops further candidate scans; closed windows do not poll session.get.
+  local scans_before_close = #mod:calls("building.candidates")
+  mod:close("build")
+  assert(not mod:window("tools").open, "opening build panel already closed tools panel")
+  local session_calls = #mod:calls("session.get")
+  for _ = 1, 10 do mod:frame() end
+  assert(#mod:calls("building.candidates") == scans_before_close, "closing build mid-scan stops scanning")
+  assert(#mod:calls("session.get") == session_calls, "closed windows must not poll session.get on idle frames")
+  assert(#mod:errors() == 0, tostring(mod:errors()[1]))
+end)

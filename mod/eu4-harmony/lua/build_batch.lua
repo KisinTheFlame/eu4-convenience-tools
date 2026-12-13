@@ -161,7 +161,7 @@ function M.new(mode, building, building_name, include_subjects, param, session, 
   }
 end
 
-local function step_one(job, game)
+local function step_one(job, game, frame_state)
   if job.mode == "count" and job.succeeded >= job.limit then
     job.phase = "done"
     return false
@@ -181,7 +181,11 @@ local function step_one(job, game)
   end
 
   local cost = option_ducat_cost(opt)
-  local before = live_treasury(game, job.player)
+  local before = frame_state and frame_state.treasury or nil
+  if before == nil then
+    before = live_treasury(game, job.player)
+    if frame_state then frame_state.treasury = before end
+  end
   if job.mode == "reserve" and (before - cost) < job.reserve then
     skip(job, "CT_BUILD_BELOW_RESERVE")
     return false
@@ -196,6 +200,7 @@ local function step_one(job, game)
     return false
   end
 
+  if frame_state then frame_state.treasury = nil end
   local _, err = game.building.build(cand.province, cand.resolved_building)
   if err then
     job.failed = job.failed + 1
@@ -236,8 +241,9 @@ function M.step(job, game)
     if not must(game.time.get()).paused then error("CT_PAUSE_FAILED", 0) end
   end
 
-  for _ = 1, 16 do
-    local ok, acted = pcall(step_one, job, game)
+  local frame_state = {}
+  for _ = 1, 4 do
+    local ok, acted = pcall(step_one, job, game, frame_state)
     if not ok then
       job.failed = job.failed + 1
       reason(job, acted)
